@@ -1,0 +1,8 @@
+node_modules
+dist
+*.log
+.DS_Store
+
+# Stays on this PC: backups and working notes
+_backup-*/
+OPEN-ITEMS.md

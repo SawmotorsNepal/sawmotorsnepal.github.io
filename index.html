@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a0c0f" />
+    <title>SAW Motors: ACE tractors and FORMA equipment in Nepal</title>
+    <meta name="description" content="SAW Motors is the authorised partner for ACE Tractors and FORMA in Nepal: sales, spare parts, service and repair, and rental." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script>
+      // Runs before the app: every visit starts where its address says, and a button pressed
+      // while the app is still loading is kept and replayed by App.tsx. Links work by themselves.
+      history.scrollRestoration = 'manual';
+      window.earlyClick = {
+        button: null,
+        handleEvent: function (e) {
+          this.button = e.target.closest('button');
+        },
+      };
+      document.addEventListener('click', window.earlyClick, true);
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      // A machine's own address opens at Chapter 1, also before the app has started.
+      (function () {
+        var first = /^\/(forma|ace)\/[^/]+/.test(location.pathname) && document.getElementById('chapter-1');
+        if (!first) return;
+        document.documentElement.dataset.start = 'chapter';
+        first.scrollIntoView();
+      })();
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

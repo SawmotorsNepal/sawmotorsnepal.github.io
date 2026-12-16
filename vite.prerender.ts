@@ -1,0 +1,128 @@
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import react from '@vitejs/plugin-react';
+import { build, type Plugin, type ResolvedConfig, type Rolldown } from 'vite';
+
+/** Loaded right after the page, so fetch them alongside it instead of one after the other. */
+const STAGE = 'src/components/canvas/Experience.tsx';
+const RIG = {
+  crane: 'src/components/canvas/machines/crane/CraneRig.tsx',
+  backhoe: 'src/components/canvas/machines/backhoe/BackhoeRig.tsx',
+  compactor: 'src/components/canvas/machines/compactor/CompactorRig.tsx',
+  tractor: 'src/components/canvas/machines/tractor/TractorRig.tsx',
+};
+
+/**
+ * The web address of the finished site, e.g. `SITE_URL=https://example.com npm run build`.
+ * Link previews (WhatsApp, Facebook) and the canonical address need it; without it the pages
+ * work the same, only shared links show no picture.
+ */
+const SITE = process.env.SITE_URL?.replace(/\/$/, '');
+
+const attribute = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+/**
+ * Writes one finished page per address after the build, so that text is on screen before any
+ * script runs:
+ *  - the page itself, rendered to HTML (src/prerender.tsx) and later hydrated by main.tsx,
+ *    with its own title, description and link preview;
+ *  - the style sheet and the main typeface, inlined: one round trip less before the first
+ *    paint, and no text in a fallback font;
+ *  - preload hints for the 3D code of the page's machine.
+ */
+export function prerender(): Plugin {
+  let config: ResolvedConfig;
+  let chunks: Rolldown.OutputChunk[] = [];
+  return {
+    name: 'saw:prerender',
+    apply: 'build',
+    // One style sheet for the whole app: it ends up inside the page, so no chunk may ask for it.
+    config: () => ({ build: { cssCodeSplit: false } }),
+    configResolved(resolved) {
+      config = resolved;
+    },
+    writeBundle(_, bundle) {
+      chunks = Object.values(bundle).filter((file) => file.type === 'chunk');
+    },
+    async closeBundle() {
+      const scratch = join(config.root, 'node_modules/.saw-prerender');
+      await build({
+        root: config.root,
+        configFile: false,
+        logLevel: 'error',
+        plugins: [react()],
+        ssr: { noExternal: true },
+        build: { ssr: 'src/prerender.tsx', outDir: scratch, emptyOutDir: true, copyPublicDir: false, target: 'es2022' },
+      });
+      const { pages } = (await import(pathToFileURL(join(scratch, 'prerender.js')).href)) as typeof import('./src/prerender');
+      const list = pages();
+      await rm(scratch, { recursive: true, force: true });
+
+      const out = resolve(config.root, config.build.outDir);
+      const file = join(out, 'index.html');
+      const html = await readFile(file, 'utf8');
+
+      const sheet = html.match(/<link rel="stylesheet"[^>]*href="\/([^"]+)"[^>]*>\s*/);
+      if (!sheet) throw new Error('prerender: style sheet not found in index.html');
+      let css = await readFile(join(out, sheet[1]), 'utf8');
+      await rm(join(out, sheet[1]));
+      // The main typeface too. Registered from memory it is ready before the first layout; a
+      // data: URL inside @font-face would arrive one layout later, after a fallback font.
+      const rule = css.match(/@font-face\{[^}]*url\(\/(assets\/archivo-core[^)]+)\)[^}]*\}/);
+      if (!rule) throw new Error('prerender: main typeface not found in the style sheet');
+      const of = (name: string) => rule[0].match(new RegExp(`${name}:([^;}]+)`))![1];
+      const data = await readFile(join(out, rule[1]), 'base64');
+      const descriptors = JSON.stringify({ weight: of('font-weight'), stretch: of('font-stretch'), unicodeRange: of('unicode-range') });
+      const font = `<script>document.fonts.add(new FontFace('Archivo',Uint8Array.from(atob('${data}'),(c)=>c.charCodeAt(0)),${descriptors}))</script>`;
+      css = css.replace(rule[0], '');
+      await rm(join(out, rule[1]));
+
+      /** Chunks behind some source files, with everything they import. */
+      const chunksOf = (sources: readonly string[]) => {
+        const wanted = new Set<string>();
+        const add = (chunk: Rolldown.OutputChunk | undefined) => {
+          if (!chunk || chunk.isEntry || wanted.has(chunk.fileName)) return;
+          wanted.add(chunk.fileName);
+          for (const name of chunk.imports) add(chunks.find((c) => c.fileName === name));
+        };
+        for (const source of sources) add(chunks.find((c) => c.facadeModuleId?.replaceAll('\\', '/').endsWith(source)));
+        return [...wanted];
+      };
+
+      for (const page of list) {
+        // React puts its own preload hints (the logos) in front of the markup; they belong in the head.
+        const [, own = '', body] = page.html.match(/^((?:<link[^>]*>)*)([\s\S]*)$/)!;
+        // Low priority: the text, its typeface and the app itself come first.
+        // The front page starts its 3D code after the first screen (App.tsx). A hint here would
+        // only take bandwidth from the hero's pictures.
+        const hints = (page.path === '/' ? [] : chunksOf([STAGE, RIG[page.machine]]))
+          .map((name) => `<link rel="modulepreload" crossorigin fetchpriority="low" href="/${name}">`)
+          .join('\n    ');
+        const title = attribute(page.title);
+        const description = attribute(page.description);
+        const head = [
+          `<meta name="description" content="${description}" />`,
+          `<meta property="og:type" content="website" />`,
+          `<meta property="og:site_name" content="SAW Motors" />`,
+          `<meta property="og:title" content="${title}" />`,
+          `<meta property="og:description" content="${description}" />`,
+          `<meta property="og:image" content="${SITE ?? ''}${page.picture}" />`,
+          `<meta name="twitter:card" content="summary_large_image" />`,
+          // No picture of a half-read first screen: its logo would jump when the rest arrives.
+          ...(page.path === '/' ? [`<link rel="expect" href="#story" blocking="render" />`] : []),
+          ...(SITE ? [`<link rel="canonical" href="${SITE}${page.path}" />`, `<meta property="og:url" content="${SITE}${page.path}" />`] : []),
+        ].join('\n    ');
+        const finished = html
+          .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
+          .replace(/<meta name="description"[^>]*>/, () => head)
+          .replace(sheet[0], () => `<style>${css.trim()}</style>\n    ${font}\n    ${own}${hints}\n  `)
+          .replace('<div id="root"></div>', () => `<div id="root">${body}</div>`);
+        const folder = join(out, page.path);
+        await mkdir(folder, { recursive: true });
+        await writeFile(join(folder, 'index.html'), finished);
+      }
+      config.logger.info(`prerendered ${list.length} pages${SITE ? ` for ${SITE}` : ' (set SITE_URL for link previews)'}`);
+    },
+  };
+}

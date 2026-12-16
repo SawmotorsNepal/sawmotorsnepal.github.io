@@ -1,0 +1,196 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   SAW Motors, FORMA and ACE — theme: typeface, type voices, colour roles, surfaces
+
+   TYPE    One variable family, Archivo, used at different WIDTHS the way the boom
+           uses its sections: retracted (62 %) for big lettering and figures,
+           normal (100 %) for reading.
+   COLOUR  Every colour has one job:
+             orange = chosen by the visitor (product, option, region) + the brand
+             cyan   = live from the machine (telemetry, active load-chart row);
+                      the same cyan as the 3D envelope and blueprint shaders
+   GROUNDS The story moves across four grounds: the dark studio (Chapters 1–5,
+           must match BG_COLOR in canvas/Ground.tsx), powder-coat white (spec
+           sheet), FORMA orange (export map) and SAW gold (the company). Each ground
+           re-assigns the same tokens, so components never ask which ground they are on.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/* Two files, cut to the weights and widths used here. The first has every character of the
+   page; the build puts it inside the HTML (vite.prerender.ts), so the first paint is already
+   set in Archivo. The second, accented letters, is only fetched when a text needs it. */
+@font-face {
+  font-family: 'Archivo';
+  src: url('../assets/fonts/archivo-core.woff2') format('woff2');
+  font-weight: 400 800;
+  font-stretch: 62% 100%;
+  font-display: swap;
+  unicode-range: U+20-7E, U+A0, U+B0-B3, U+B7, U+D7-D8, U+2013-2014, U+2018-2019, U+201C-201D, U+2022, U+2026, U+2212;
+}
+@font-face {
+  font-family: 'Archivo';
+  src: url('../assets/fonts/archivo-more.woff2') format('woff2');
+  font-weight: 400 800;
+  font-stretch: 62% 100%;
+  font-display: swap;
+  unicode-range: U+D, U+A1-AF, U+B4-B6, U+B8-D6, U+D9-FF, U+102, U+131, U+152-153, U+2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2009, U+201A, U+201E, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2215;
+}
+
+/* Progress value written from JS / scroll timelines: typed, so it can animate. */
+@property --p {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+:root {
+  color-scheme: dark;
+
+  /* ── Type ── */
+  --font: 'Archivo', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Archivo', 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif;
+  --retracted: 62%;
+  --mid: 82%;
+  --normal: 100%;
+
+  /* Interface scale: 1 up to laptop size, larger on big displays (see global.css). */
+  --k: 1;
+  --text-xs: calc(12px * var(--k));
+  --text-sm: calc(13px * var(--k));
+  --text-md: calc(15px * var(--k));
+  --text-lg: calc(17px * var(--k));
+
+  /* ── Palette ── */
+  --studio: #0a0c0f;
+  --charcoal: #14171a;
+  --powder: #f4f5f5;
+  --orange: #f68b1f; /* leaflet ink C0 M55 Y100 K0, the same as the logo */
+  --orange-lit: #ffa23d;
+  --live: #36c6ff;
+  --warn: #ff7a4d;
+  --saw-gold: #fdb91f; /* the two colours of the SAW Motors logo */
+  --saw-navy: #0d0757;
+
+  /* ── Roles (dark studio) ── */
+  --ground: var(--studio);
+  --ink: #f2f4f5;
+  --ink-2: #bcc4cc;
+  --ink-3: #929ca7; /* at least 6.6:1 on the studio and on panels */
+  --line: rgba(255, 255, 255, 0.13);
+  --line-soft: rgba(255, 255, 255, 0.07);
+  --fill: rgba(255, 255, 255, 0.06);
+  --fill-hover: rgba(255, 255, 255, 0.11);
+  --accent-text: var(--orange-lit);
+  --focus: #ffffff;
+  --button: var(--orange);
+  --button-ink: var(--charcoal);
+  /* Opaque enough to read over the moving stage WITHOUT backdrop-filter: blurring
+     a live WebGL canvas re-filters every panel on every frame. */
+  --plate: rgba(17, 20, 24, 0.93);
+  --plate-solid: #111418;
+
+  /* ── Shape & motion ── */
+  --radius: 4px; /* cut steel, not soft plastic */
+  --radius-sm: 2px;
+  --ease: cubic-bezier(0.2, 0.75, 0.2, 1);
+  /* Clear of notches and rounded corners on phones held sideways */
+  --gutter: max(clamp(16px, 4vw, 64px), env(safe-area-inset-left), env(safe-area-inset-right));
+  --bar: calc(64px * var(--k));
+  --topbar-h: calc(var(--bar) + env(safe-area-inset-top));
+
+  /* The machines' black-and-white warning chevrons */
+  --chevron: repeating-linear-gradient(-55deg, var(--charcoal) 0 16px, #ffffff 16px 32px);
+  --chevron-saw: repeating-linear-gradient(-55deg, var(--saw-navy) 0 16px, var(--saw-gold) 16px 32px);
+
+  /* Footprint of a tractor tyre, rolling to the right (used as a mask) */
+  --tread: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='160'%3E%3Cpath d='M4 0H34L84 74H54ZM49 160H79L129 86H99ZM-41 160H-11L39 86H9Z'/%3E%3C/svg%3E");
+
+  --vh-l: 1vh;
+  --vh-s: 1vh;
+}
+
+@supports (height: 1lvh) {
+  :root {
+    --vh-l: 1lvh;
+    --vh-s: 1svh;
+  }
+}
+
+/* ── Ground: powder-coat white ─────────────────────────────────────────── */
+
+.on-powder {
+  color-scheme: light;
+  --ground: var(--powder);
+  --ink: var(--charcoal);
+  --ink-2: #434b53;
+  --ink-3: #626b74;
+  --line: rgba(20, 23, 26, 0.2);
+  --line-soft: rgba(20, 23, 26, 0.1);
+  --fill: rgba(20, 23, 26, 0.05);
+  --fill-hover: rgba(20, 23, 26, 0.09);
+  --accent-text: #a85200;
+  --focus: var(--charcoal);
+  --button: var(--charcoal);
+  --button-ink: #ffffff;
+  background: var(--ground);
+  color: var(--ink);
+}
+
+/* ── Ground: FORMA orange ──────────────────────────────────────────────── */
+
+.on-orange {
+  color-scheme: light;
+  --ground: var(--orange);
+  --ink: #12100c;
+  --ink-2: #21190c;
+  --ink-3: #2f220d;
+  --line: rgba(18, 16, 12, 0.5);
+  --line-soft: rgba(18, 16, 12, 0.22);
+  --fill: rgba(18, 16, 12, 0.07);
+  --fill-hover: rgba(18, 16, 12, 0.14);
+  --accent-text: var(--ink);
+  --focus: var(--charcoal);
+  background: var(--ground);
+  color: var(--ink);
+}
+
+/* ── Ground: SAW Motors gold ───────────────────────────────────────────── */
+
+.on-saw {
+  color-scheme: light;
+  --ground: var(--saw-gold);
+  --ink: #0a0524;
+  --ink-2: #221750;
+  --ink-3: #33276a;
+  --line: rgba(13, 7, 87, 0.42);
+  --line-soft: rgba(13, 7, 87, 0.2);
+  --fill: rgba(13, 7, 87, 0.07);
+  --fill-hover: rgba(13, 7, 87, 0.14);
+  --accent-text: var(--saw-navy);
+  --focus: var(--saw-navy);
+  --button: var(--saw-navy);
+  --button-ink: #ffd45e;
+  background: var(--ground);
+  color: var(--ink);
+}
+
+/* ── Type voices ───────────────────────────────────────────────────────────
+   .t-display  boom lettering: condensed heavy caps
+   .t-figure   rating-plate numbers: condensed, tabular
+   ───────────────────────────────────────────────────────────────────────── */
+
+.t-display,
+.t-figure {
+  font-family: var(--font-display);
+  font-stretch: var(--retracted);
+  font-weight: 800;
+}
+.t-display {
+  text-transform: uppercase;
+  line-height: 0.92;
+  word-spacing: 0.07em; /* the retracted width also narrows its spaces */
+  text-wrap: balance;
+}
+.t-figure {
+  line-height: 0.95;
+  word-spacing: 0.07em;
+  font-variant-numeric: tabular-nums;
+}

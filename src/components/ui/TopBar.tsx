@@ -1,0 +1,38 @@
+import { useRef } from 'react';
+import { askAbout, COMPANY } from '../../data/company';
+import { follow, useMachineName } from '../../lib/navigate';
+import { CHAPTER_COUNT, transient, useExperienceStore } from '../../store/useExperienceStore';
+import { BrandTabs } from './BrandTabs';
+import { WhatsAppIcon } from './icons';
+import { ProductSwitcher } from './ProductSwitcher';
+import { SawLogo } from './SawLogo';
+import { useTicker } from './useTicker';
+
+export function TopBar() {
+  const chapter = useExperienceStore((s) => s.activeChapter);
+  const machine = useMachineName();
+  const ref = useRef<HTMLElement>(null);
+  // Solid bar once Chapter 6's document content scrolls underneath it.
+  useTicker(() => ref.current?.classList.toggle('is-solid', transient.cf > 4.72));
+  return (
+    <header className="topbar" ref={ref}>
+      <div className="topbar__brand">
+        <a className="saw-plate" aria-label={`${COMPANY.name} front page`} {...follow({ page: 'home' })}>
+          <SawLogo />
+        </a>
+        <BrandTabs />
+      </div>
+      <ProductSwitcher />
+      <div className="topbar__meta">
+        <a className="ask" href={askAbout(machine)} target="_blank" rel="noopener noreferrer" aria-label={`Ask for the price of the ${machine} on WhatsApp`}>
+          <WhatsAppIcon />
+          <span>Ask for a price</span>
+        </a>
+        <span className="topbar__chapter" aria-live="polite">
+          {chapter}
+          <span>/ {CHAPTER_COUNT}</span>
+        </span>
+      </div>
+    </header>
+  );
+}
