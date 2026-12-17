@@ -28,6 +28,12 @@ html {
   -webkit-text-size-adjust: 100%;
   /* NOTE: no `scroll-behavior: smooth` — product resets must jump instantly. */
 }
+/* Where the browser scrolls by itself (Tab key, find in page) it stops clear of what lies over
+   a machine page: the top bar and, in the reading layout, the stage. Not before the app runs:
+   until then .chapter__start marks the place. */
+html:not([data-start]):has(.scroller--machine) {
+  scroll-padding-top: calc(var(--rest) + 14px);
+}
 
 body {
   margin: 0;

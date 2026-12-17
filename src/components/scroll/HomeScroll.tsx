@@ -102,8 +102,29 @@ export function HomeScroll() {
       if (!useExperienceStore.getState().reducedMotion) wake();
     };
     window.addEventListener('pointermove', onMove, { passive: true });
+
+    // Tab key: the browser brings a link into view without knowing what lies over it there, the
+    // bar or the band that rises over a finished scene. The page goes on to where it can be seen.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      // In the next frame the focus has moved and the browser has scrolled.
+      requestAnimationFrame(() => {
+        const el = document.activeElement;
+        if (!el || !root.contains(el)) return;
+        const scene = scenes.find((st) => st.trigger!.contains(el));
+        if (scene) {
+          const last = scene.end - window.innerHeight; // the next band begins to rise
+          if (window.scrollY < scene.start || window.scrollY > last) window.scrollTo({ top: (scene.start + last) / 2, behavior: 'instant' });
+          return;
+        }
+        const under = (bar?.offsetHeight ?? 0) + 14 - el.getBoundingClientRect().top;
+        if (under > 0) window.scrollBy({ top: -under, behavior: 'instant' });
+      });
+    };
+    window.addEventListener('keydown', onKey);
     return () => {
       stopLaying();
+      window.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('pointermove', onMove);
       ScrollTrigger.removeEventListener('refresh', onRefresh);
