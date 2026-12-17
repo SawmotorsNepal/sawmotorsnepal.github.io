@@ -2,8 +2,9 @@ import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Vector3, type Fog, type PerspectiveCamera } from 'three';
 import { transient, useExperienceStore } from '../../store/useExperienceStore';
+import { layout } from '../../lib/layout';
 import { frameDelta, stage } from '../../lib/stage';
-import { measureFreeArea, measureIntroAreas, type Area } from '../../lib/freeArea';
+import { framing, free, measureFreeArea, measureIntroAreas, type Area } from '../../lib/freeArea';
 import { clamp, DEG, dampFactor, lerp, sampleScalar, sampleVec3, smoothstep } from '../../lib/tracks';
 import { backdrop } from './Backdrop';
 import { buildCameraShots, gearOf, type Gear, type Subject } from './cameraShots';
@@ -23,6 +24,8 @@ interface Fit {
   /** Where the image centre has to move, in pixels. */
   x: number;
   y: number;
+  /** Width ÷ height of the subject. */
+  shape: number;
 }
 
 /**
@@ -56,6 +59,7 @@ function fitSubject(points: readonly (readonly [number, number, number])[], area
     out.y = -(y0 + y1) / 2 - ((area.y0 + area.y1) / 2 - H / 2);
     const need = Math.max((x1 - x0) / Math.max(area.x1 - area.x0, 60), (y1 - y0) / Math.max(area.y1 - area.y0, 60));
     out.scale = scale;
+    out.shape = (x1 - x0) / (y1 - y0);
     if (Math.abs(need - 1) < 0.004) break;
     scale = clamp(scale * need, 0.45, 4);
   }
@@ -63,7 +67,7 @@ function fitSubject(points: readonly (readonly [number, number, number])[], area
 }
 
 const camUp = new Vector3(0, 1, 0);
-const fitted: Fit = { scale: 1, x: 0, y: 0 };
+const fitted: Fit = { scale: 1, x: 0, y: 0, shape: 1 };
 const SIDES = ['x0', 'x1', 'y0', 'y1'] as const;
 
 /**
@@ -75,8 +79,10 @@ const SIDES = ['x0', 'x1', 'y0', 'y1'] as const;
  * - Wide shots name their subject (see cameraShots.ts). Distance and a projection
  *   view-offset are solved so that it fills the area which panel, rail, readings and top bar
  *   leave free, whatever the screen shape.
- * - Close-ups use the tracks as they are, shifted clear of the panel; on portrait screens
- *   they dolly back by `portraitDolly`.
+ * - Close-ups use the tracks as they are, shifted clear of the panel; where the stage is
+ *   narrow they dolly back by `portraitDolly`.
+ * - In the reading layout (phones, portrait tablets) the stage is a window of its own: nothing
+ *   lies beside the machine, and the landing screen already shows Chapter 1's opening shot.
  * - On the reset frame everything snaps (Chapter 1, zero carry-over).
  */
 export function CameraRig() {
@@ -117,22 +123,24 @@ export function CameraRig() {
       return;
     }
 
-    const goal = stage.cameraCf ?? transient.cf;
+    const reading = layout.reading && !whole;
+    const goal = stage.cameraCf ?? (reading ? Math.max(0, transient.cf) : transient.cf);
     s.cf = snap || reducedMotion ? goal : s.cf + (goal - s.cf) * dampFactor(3.2, dt);
     const cf = s.cf;
 
     sampleVec3(shots.pos, cf, tmpP);
     sampleVec3(shots.target, cf, tmpT);
     let fov = sampleScalar(shots.fov, cf);
+    if (framing.beyond !== 1) fov = (2 * Math.atan(Math.tan((fov * DEG) / 2) * framing.beyond)) / DEG;
     tgt.set(tmpT[0], tmpT[1], tmpT[2]);
     pos.set(tmpP[0], tmpP[1], tmpP[2]);
 
     const W = state.size.width;
     const H = state.size.height;
     const aspect = W / Math.max(1, H);
-    // Same rule as the CSS: on portrait screens the panel is a bottom sheet and the HUD
-    // sits under the top bar, so the subject is lifted instead of shifted.
-    const sheetLayout = H >= W;
+    // Front page on a portrait screen: the words are a sheet at the lower edge, so the subject
+    // is lifted instead of shifted.
+    const sheetLayout = !reading && H >= W;
     if (aspect < 1.25) {
       const kd = Math.pow(clamp(1.25 / aspect, 1, 3), 0.82);
       pos.sub(tgt).multiplyScalar(1 + (kd - 1) * sampleScalar(shots.portraitDolly, cf)).add(tgt);
@@ -140,7 +148,7 @@ export function CameraRig() {
     }
 
     const hud = smoothstep(0.85, 1.05, cf); // Chapter 1 has no instrument strip
-    const compact = !sheetLayout && (H <= 520 || W <= 1100);
+    const compact = !reading && !sheetLayout && (H <= 520 || W <= 1100);
     let fit = 1;
     if (compact) {
       // The strip takes the bottom edge and the panel nearly half the width.
@@ -160,7 +168,7 @@ export function CameraRig() {
     gear.current.tool += (fittedGear.tool - gear.current.tool) * kg;
     const pointsOf = (subject: Subject) => (typeof subject.points === 'function' ? subject.points(gear.current, cf) : subject.points);
 
-    const key = `${W}x${H}:${chapter}:${cf < 0}:${product}`;
+    const key = `${W}x${H}:${chapter}:${cf < 0}:${product}:${reading}`;
     const now = performance.now();
     if (key !== s.key || now - s.checked > 700) {
       s.checked = now;
@@ -171,7 +179,7 @@ export function CameraRig() {
       const opening = shots.subjects.find((subject) => subject.intro);
       if (cf < 0 && opening) {
         let closest = Infinity;
-        for (const place of measureIntroAreas(W, H, sheetLayout)) {
+        for (const place of measureIntroAreas(W, H)) {
           fitSubject(pointsOf(opening), place, fov, W, H, fitted);
           if (fitted.scale >= closest) continue;
           closest = fitted.scale;
@@ -184,6 +192,7 @@ export function CameraRig() {
     for (const side of SIDES) {
       area.current[side] += (areaTarget.current[side] - area.current[side]) * ka;
       introArea.current[side] += (introTarget.current[side] - introArea.current[side]) * ka;
+      free[side] = area.current[side];
     }
 
     let held = 0;
@@ -195,10 +204,12 @@ export function CameraRig() {
       if (cf <= a || cf >= d) continue;
       const weight = smoothstep(a, b, cf) * (1 - smoothstep(c, d, cf));
       if (weight <= 0) continue;
-      const free = subject.intro ? introArea.current : subject.underHud && !sheetLayout && !compact ? { ...area.current, y1: H - 18 } : area.current;
-      fitSubject(pointsOf(subject), free, fov, W, H, fitted);
+      const under = subject.underHud && !reading && !sheetLayout && !compact ? subject.underHud(cf) : 0;
+      const place = subject.intro ? introArea.current : under > 0 ? { ...area.current, y1: lerp(area.current.y1, H - 18, under) } : area.current;
+      fitSubject(pointsOf(subject), place, fov, W, H, fitted);
       const [from, to] = subject.room ?? [1, 1];
       const breath = lerp(from, to, clamp((cf - b) / Math.max(c - b, 1e-3), 0, 1));
+      framing.shape = fitted.shape;
       held += weight;
       scale += weight * (fitted.scale * breath - 1);
       fitX += weight * fitted.x;
@@ -229,9 +240,11 @@ export function CameraRig() {
     const presence = 1 - smoothstep(4.95, 5.3, cf);
     let offX = 0;
     let offY = 0;
-    if (sheetLayout) {
-      // Centre of the gap between the top bar / strip and the bottom sheet (35 svh + its
-      // 46 px button); in the intro, between the lettering and the machine cards.
+    if (reading) {
+      // Centre of the window above the instrument strip
+      offY = H / 2 - (area.current.y0 + area.current.y1) / 2;
+    } else if (sheetLayout) {
+      // Centre of the gap between the top bar and the sheet with the words
       const lift = 0.175 * H - 9 - 40 * hud;
       offY = lerp(0.02 * H, lift, smoothstep(-0.7, 0, cf)) * presence;
     } else {

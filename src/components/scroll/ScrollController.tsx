@@ -8,7 +8,8 @@ import {
   useExperienceStore,
   type ChapterIndex,
 } from '../../store/useExperienceStore';
-import { sceneAt } from '../../data/engineScenes';
+import { sceneAt, SCENES, type Scene } from '../../data/engineScenes';
+import { layout, measureLayout } from '../../lib/layout';
 import { setStageCovered, wake } from '../../lib/stage';
 import { clamp } from '../../lib/tracks';
 
@@ -24,13 +25,77 @@ const triggers: { intro: ScrollTrigger | null; chapters: ScrollTrigger[] } = { i
 
 export const chapterId = (n: ChapterIndex) => `chapter-${n}`;
 
+const topOf = (el: Element) => el.getBoundingClientRect().top + window.scrollY;
+
 /** Scroll offset (px) at which chapter `n` begins — cf === n − 1 exactly. */
 export function chapterOffset(n: ChapterIndex): number {
   const st = triggers.chapters[n - 1];
-  if (st) return st.start;
+  if (st && !layout.reading) return st.start;
   const el = document.getElementById(chapterId(n));
-  return el ? el.getBoundingClientRect().top + window.scrollY : 0;
+  return el ? topOf(el) - layout.rest : 0;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Reading layout (phones, portrait tablets): the text sets the pace
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Scroll positions and the chapter coordinates that belong to them, in order; in between the
+ * coordinate runs evenly. A chapter is as long as its text, so the machine always does what
+ * the reader is reading about. While the next heading travels from the lower edge of the
+ * screen to the middle of the text, the stage changes over to its scene.
+ */
+let stops: { y: number; cf: number }[] = [];
+/** The text has changed its length since the last measurement. */
+let stale = true;
+/** From here on Chapter 6 covers the whole stage. */
+let coveredFrom = Infinity;
+/** Lines on the text area, as shares of its height: a heading appears, and its scene is on. */
+const ENTER = 0.92;
+const READ = 0.5;
+
+function measureStops() {
+  stale = false;
+  const { rest, height, bar } = layout;
+  const line = (share: number) => rest + (height - rest) * share;
+  const next: typeof stops = [{ y: 0, cf: -1 }];
+  /** The last scene of a chapter plays until the next one takes over. */
+  let end = 0;
+  for (const [i, el] of document.querySelectorAll<HTMLElement>('.chapter > .panel').entries()) {
+    const top = topOf(el);
+    const from = Number(el.dataset.from);
+    if (i === 0) next.push({ y: top - rest, cf: 0 });
+    else next.push({ y: top - line(ENTER), cf: end }, { y: top - line(READ), cf: from });
+    end = el.dataset.chapter === '5' ? 4.95 : Number(el.dataset.to);
+  }
+  const six = document.getElementById(chapterId(6));
+  if (!six) return;
+  const top = topOf(six);
+  coveredFrom = top - bar;
+  next.push({ y: top - line(ENTER), cf: end }, { y: top - rest, cf: 5 }, { y: top + six.offsetHeight - window.innerHeight, cf: CHAPTER_COUNT - 1e-4 });
+  for (let i = 1; i < next.length; i++) next[i].y = Math.max(next[i].y, next[i - 1].y + 1);
+  stops = next;
+}
+
+/** Even course between the stops around `value`, in either direction. */
+function along(value: number, from: 'y' | 'cf', to: 'y' | 'cf'): number {
+  const last = stops.length - 1;
+  if (last < 1) return 0;
+  let i = 1;
+  while (i < last && value > stops[i][from]) i++;
+  const a = stops[i - 1];
+  const b = stops[i];
+  return a[to] + (b[to] - a[to]) * clamp((value - a[from]) / (b[from] - a[from] || 1), 0, 1);
+}
+
+function readingCf(scroll: number): number {
+  // The browser may round a position to whole pixels; Chapter 1 still starts at exactly 0.
+  return stops.length > 1 && Math.abs(scroll - stops[1].y) < 1.5 ? 0 : along(scroll, 'y', 'cf');
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Panels beside the machine: five sections of fixed length
+// ─────────────────────────────────────────────────────────────────────────────
 
 function computeCf(scroll: number): number {
   const ch = triggers.chapters;
@@ -50,11 +115,25 @@ function computeCf(scroll: number): number {
   return 0;
 }
 
+/** Scroll position of a chapter coordinate. */
+function placeOf(cf: number): number {
+  if (layout.reading) {
+    if (stale) measureStops();
+    return along(cf, 'cf', 'y');
+  }
+  if (cf < 0) return (cf + 1) * (triggers.intro?.end ?? 0);
+  const st = triggers.chapters[Math.min(CHAPTER_COUNT, Math.floor(cf) + 1) - 1];
+  return st ? st.start + (cf - Math.floor(cf)) * (st.end - st.start) : 0;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
 function publish(scroll: number) {
-  const cf = computeCf(scroll);
-  // Chapter 6's document is opaque from 46 lvh down, so the stage can stop drawing.
+  if (layout.reading && stale) measureStops();
+  const cf = layout.reading ? readingCf(scroll) : computeCf(scroll);
+  // Beside the machine, Chapter 6's document is opaque from 46 lvh down, so the stage can stop drawing.
   const six = triggers.chapters[CHAPTER_COUNT - 1];
-  setStageCovered(!!six && scroll > six.start + window.innerHeight * 0.55);
+  setStageCovered(layout.reading ? scroll >= coveredFrom : !!six && scroll > six.start + window.innerHeight * 0.55);
   if (cf !== transient.cf) {
     transient.cf = cf;
     wake();
@@ -72,14 +151,19 @@ function publish(scroll: number) {
 
 /** Smooth jump used by the chapter rail (never by product selection). */
 export function scrollToChapter(n: ChapterIndex) {
+  // Two pixels past the line, so that rounding never leaves the story in the chapter before.
   glideTo(chapterOffset(n) + (n === 1 ? 0 : 2));
 }
 
-/** Smooth jump to a chapter coordinate inside the story (scene tabs). */
-export function scrollToCf(cf: number) {
-  const n = Math.min(CHAPTER_COUNT, Math.floor(cf) + 1) as ChapterIndex;
-  const st = triggers.chapters[n - 1];
-  if (st) glideTo(st.start + (cf - (n - 1)) * (st.end - st.start));
+/** Smooth jump to a scene of Chapter 2 (scene tabs). */
+export function scrollToScene(id: Scene) {
+  const panel = document.querySelector(`.panel[data-scene='${id}']`);
+  if (layout.reading && panel) {
+    glideTo(topOf(panel) - layout.rest);
+    return;
+  }
+  const [from, to] = SCENES[id].window;
+  glideTo(placeOf(id === 'hydraulics' ? from + 0.03 : from + (to - from) * 0.45));
 }
 
 /**
@@ -98,27 +182,45 @@ function glideTo(top: number) {
 /**
  * Momentum left over from before a product click (wheel or touch inertia) can keep
  * moving the page after the reset. Hold the Chapter 1 position until that momentum
- * ends or the user deliberately scrolls again.
+ * ends or the user deliberately scrolls again. A flick of the finger runs on for longer
+ * than a wheel, so it is held for as long as it pulls.
  */
 const PIN_MS = 450;
+const PIN_MAX_MS = 2500;
 let releasePin: () => void = () => undefined;
 
 function pinScroll(top: number) {
   releasePin();
+  const since = performance.now();
+  let wheel = false;
+  let timer = setTimeout(() => releasePin(), PIN_MS);
   const hold = () => {
-    if (Math.abs(window.scrollY - top) > 1) window.scrollTo({ top, behavior: 'instant' });
+    if (Math.abs(window.scrollY - top) <= 1) return;
+    window.scrollTo({ top, behavior: 'instant' });
+    if (wheel || performance.now() - since > PIN_MAX_MS) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => releasePin(), PIN_MS);
   };
+  const onWheel = () => (wheel = true);
   const intents = ['touchstart', 'keydown', 'pointerdown'] as const;
-  const timer = setTimeout(() => releasePin(), PIN_MS);
-  releasePin = () => {
+  const release = () => {
     clearTimeout(timer);
     window.removeEventListener('scroll', hold);
-    intents.forEach((t) => window.removeEventListener(t, releasePin));
+    window.removeEventListener('wheel', onWheel);
+    intents.forEach((t) => window.removeEventListener(t, release));
     releasePin = () => undefined;
   };
-  const release = releasePin;
+  releasePin = release;
   window.addEventListener('scroll', hold, { passive: true });
+  window.addEventListener('wheel', onWheel, { passive: true });
   intents.forEach((t) => window.addEventListener(t, release, { passive: true }));
+}
+
+/** Measure everything against the DOM as it stands now. */
+function measure() {
+  measureLayout();
+  stale = true;
+  ScrollTrigger.refresh();
 }
 
 /**
@@ -129,7 +231,7 @@ export function resetToChapterOne() {
   // 1. Abort any in-flight chapter-rail scroll tween so it cannot drag us away.
   gsap.killTweensOf(window);
   // 2. Re-measure every trigger against the new product's DOM.
-  ScrollTrigger.refresh();
+  measure();
   // 3. Jump — no smooth scrolling, no scrub carry-over.
   const top = chapterOffset(1);
   window.scrollTo({ top, behavior: 'instant' });
@@ -148,7 +250,7 @@ export function resetToChapterOne() {
 /** Top of a brand's landing screen, with the same hard cut as a product click. */
 function openIntro() {
   gsap.killTweensOf(window);
-  ScrollTrigger.refresh();
+  measure();
   window.scrollTo({ top: 0, behavior: 'instant' });
   ScrollTrigger.update();
   publish(0);
@@ -180,13 +282,35 @@ export function ScrollController() {
       ScrollTrigger.create({
         start: 0,
         end: 'max',
-        onUpdate: (self) => publish(self.scroll()),
+        onUpdate: (self) => layout.reading || publish(self.scroll()),
       });
     });
 
+    // Text that scrolls can change its length at any time, so the reading layout listens by itself.
+    const onScroll = () => layout.reading && publish(window.scrollY);
+    window.addEventListener('scroll', onScroll, { passive: true });
+
+    // A turned phone or tablet gets another layout. It stays at the same place in the story.
+    const onResize = () => {
+      const { cf } = transient;
+      const before = layout.reading;
+      const changed = measureLayout();
+      stale = true;
+      wake();
+      if (!changed || !(before || layout.reading)) return;
+      if (!layout.reading) ScrollTrigger.refresh();
+      window.scrollTo({ top: placeOf(cf), behavior: 'instant' });
+      publish(window.scrollY);
+    };
+    window.addEventListener('resize', onResize);
+
     // Chapter 6 is laid out in idle time, and its table wraps differently on every screen.
-    const resize = new ResizeObserver(() => ScrollTrigger.refresh(true)); // true: not while scrolling
-    resize.observe(document.getElementById(chapterId(6))!);
+    const resize = new ResizeObserver(() => {
+      stale = true;
+      if (layout.reading) publish(window.scrollY);
+      else ScrollTrigger.refresh(true); // true: not while scrolling
+    });
+    document.querySelectorAll('.chapter, .chapter-six').forEach((el) => resize.observe(el));
 
     const onRefresh = () => publish(window.scrollY);
     ScrollTrigger.addEventListener('refresh', onRefresh);
@@ -195,6 +319,8 @@ export function ScrollController() {
     return () => {
       releasePin();
       resize.disconnect();
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
       ScrollTrigger.removeEventListener('refresh', onRefresh);
       ctx.revert();
       triggers.intro = null;

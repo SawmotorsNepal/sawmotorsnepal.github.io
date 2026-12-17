@@ -30,7 +30,9 @@ import { checkerPlateBump, hazardStripeTexture } from './textures';
  *   drum       worn rolling steel (compactor drum)
  *   graphite   dark charcoal frame / chassis / under-body
  *   blackGloss painted black (telescoping boom sections, boom head, hook block, buckets)
- *   trim       matte black (cab frame, rubber trims, lamp housings, seats)
+ *   trim       matte black (cab frame, rubber trims, lamp housings)
+ *   interior   the same black inside a cab: seat, wheel, dashboard. The roof keeps the studio's
+ *              light out, so it glows a little, as if a dome light were on
  *   steel      brushed steel (pins, sheaves, winch hardware, cutting edges)
  *   chrome     hard-chromed piston rods
  *   zinc       yellow-plated wheel nuts (tractors)
@@ -104,6 +106,7 @@ interface Surface {
 const STANDARD = {
   graphite: { color: '#2a2e33', metalness: 0.3, roughness: 0.52 },
   trim: { color: '#15171a', metalness: 0.1, roughness: 0.62 },
+  interior: { color: '#1b1e22', metalness: 0.05, roughness: 0.72, emissive: '#3b4147', emissiveIntensity: 0.46 },
   steel: { color: '#a3a9b1', metalness: 0.92, roughness: 0.34 },
   chrome: { color: '#f1f4f8', metalness: 1, roughness: 0.06 },
   zinc: { color: '#c39a45', metalness: 0.85, roughness: 0.36 },

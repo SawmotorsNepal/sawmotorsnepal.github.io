@@ -6,6 +6,7 @@ uniform vec3 uBase;
 uniform vec3 uGlow;
 uniform vec2 uCentre; // 0..1 screen position of the subject
 uniform float uAspect;
+uniform float uSpan; // 1 on the page; more where a picture shows more than the stage
 
 varying vec2 vScreen;
 
@@ -16,7 +17,7 @@ float noise(vec2 p) {
 void main() {
   vec2 d = vScreen - uCentre;
   d.x *= uAspect;
-  float r = length(d * vec2(0.82, 1.15));
+  float r = length(d * vec2(0.82, 1.15)) * uSpan;
   float pool = exp(-r * r * 5.2);
   vec3 col = mix(uBase, uGlow, pool);
   gl_FragColor = vec4(col, 1.0);

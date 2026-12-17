@@ -1,7 +1,7 @@
 import { BOOM_UP } from '../../data/homeStory';
 import { getBoomVariant, MACHINES, type CraneSpec, type ProductId } from '../../data/machines';
 import { boomLength, boomTip, calibrateBoom, FLY_JIB } from '../../lib/kinematics';
-import { DEG, sampleScalar, type ScalarTrack, type Vec3Track } from '../../lib/tracks';
+import { DEG, lerp, sampleScalar, smoothstep, type ScalarTrack, type Vec3Track } from '../../lib/tracks';
 import { tractorModel, type DriveType, type TractorModelId } from '../../data/tractors';
 import type { AttachmentState, CraneHookTool } from '../../store/useExperienceStore';
 import { CRANE_TRACKS } from './machines/crane/craneChoreography';
@@ -30,13 +30,17 @@ export const gearOf = (a: AttachmentState): Gear => ({
  * points fill the area the interface leaves free (see CameraRig and lib/freeArea.ts).
  */
 export interface Subject {
-  /** Fades in from a to b, holds until c, fades out until d (chapter coordinate). */
+  /**
+   * Fades in from a to b, holds until c, fades out until d (chapter coordinate). Where one
+   * subject follows another, the first fades out exactly while the second fades in; a gap
+   * would leave the camera to its path, and the machine could leave the picture.
+   */
   window: readonly [a: number, b: number, c: number, d: number];
   points: readonly Point3[] | ((gear: Gear, cf: number) => readonly Point3[]);
   /** Extra distance at the start and at the end of the window: the shot keeps breathing. */
   room?: readonly [from: number, to: number];
-  /** May run behind the instrument cluster, because the scene leaves that corner empty. */
-  underHud?: boolean;
+  /** Share, 0 … 1, by which it may run behind the instrument cluster, while the scene leaves that corner empty. */
+  underHud?: (cf: number) => number;
   /** Landing screen: fills the space its lettering leaves (measureIntroAreas). */
   intro?: boolean;
 }
@@ -144,6 +148,8 @@ function craneShots(m: CraneSpec, variantId: string, aspect: number, whole = fal
     ];
   };
   const body = [...rear, ...nose];
+  /** Place in the cab, in metres on the side view of the leaflet (see CraneCab). */
+  const cab = (leaflet: number) => -0.44 * wb + leaflet * u;
   const ch3 = frameBox({ x0: -3.8 * s, x1: reachX, y0: -0.4, y1: variant.tipHeightM + 0.8 }, aspect, 1, 41, 0.06);
   const ch3b = frameBox({ x0: -3.8 * s, x1: reachX, y0: -0.4, y1: variant.tipHeightM + 0.8 }, aspect, 1, 41, 0.1);
 
@@ -151,10 +157,12 @@ function craneShots(m: CraneSpec, variantId: string, aspect: number, whole = fal
     subjects: [
       { window: INTRO, points: (gear) => [...body, ...boom(-7, 0, 2.3, gear)], intro: true },
       { window: [-0.7, 0, 0.94, 1.02], points: (gear) => [...body, ...boom(-7, 0, 2.3, gear), ...(whole ? boom(BOOM_UP, 0, 0, gear) : [])], room: [1, 1.05] },
-      { window: [0.94, 1.02, 1.24, 1.3], points: (gear) => [...body, ...boom(28, 0.35, 0.6, gear)], room: [1, 1] },
-      { window: [1.98, 2.06, 2.9, 3.0], points: (gear) => [...rear, ...boom(70, 1, 0, gear), ...boom(0, 1, 2.6, gear), ...boom(-7, 1, 0, gear)], room: [1, 1] },
-      // The boom swings with the front half, so the frame follows the steering.
-      { window: [3.0, 3.06, 3.95, 4.02], points: (gear, cf) => [...rear, ...turned([...nose, ...boom(-7, 0, 1.6, gear)], sampleScalar(CRANE_TRACKS.steer, cf))], room: [1.02, 1.02] },
+      // Furthest out while it is lowered and the extension has not yet come in
+      { window: [0.94, 1.02, 1.24, 1.3], points: (gear) => [...body, ...boom(28, 0.35, 0.6, gear), ...boom(15, 0.35, 1.9, gear)], room: [1, 1] },
+      { window: [1.95, 2.02, 2.9, 3.0], points: (gear) => [...rear, ...boom(70, 1, 0, gear), ...boom(0, 1, 2.6, gear), ...boom(-7, 1, 0, gear)], room: [1, 1] },
+      // It takes over while the boom is still coming in, and the boom swings with the front
+      // half, so the frame follows both.
+      { window: [2.9, 3.0, 3.95, 4.02], points: (gear, cf) => [...rear, ...turned([...nose, ...boom(sampleScalar(CRANE_TRACKS.luff, cf), sampleScalar(CRANE_TRACKS.ext, cf), 1.6, gear)], sampleScalar(CRANE_TRACKS.steer, cf))], room: [1.02, 1.02] },
       { window: [4.24, 4.34, 4.95, 5.1], points: (gear) => [...body, ...boom(30, 0.3, 4.6, gear)], room: [1, 1.02] },
     ],
     pos: [
@@ -176,9 +184,10 @@ function craneShots(m: CraneSpec, variantId: string, aspect: number, whole = fal
       [2.82, ch3b.pos[0] + 0.5, ch3b.pos[1], ch3b.pos[2] * 1.02],
       [3.06, -3.6 * s, 9.6, 9.8 * s],
       [3.8, 3.6 * s, 10.2, 9.4 * s],
-      // Over the operator's shoulder through the rear/side glazing → cluster visible.
-      [4.06, -0.6 * k, 2.35 * k, 2.4 * k],
-      [4.2, 0.1 * k, 2.15 * k, 1.95 * k],
+      // To the door, through its window to the operator's eyes, and on to the instruments
+      [4.04, cab(2.3), 2.0 * k, 2.7 * k],
+      [4.11, cab(2.86), 1.79 * k, 0.86 * k],
+      [4.23, cab(3.0), 1.72 * k, 0.78 * k],
       // Glide out to the attachment view while the Chapter 5 panel is still up.
       [4.34, 12.4 * s, 4.6, 13.2],
       [4.6, 11.6 * s, 4.8, 14.0],
@@ -202,8 +211,9 @@ function craneShots(m: CraneSpec, variantId: string, aspect: number, whole = fal
       [2.82, ch3b.target[0], ch3b.target[1], 0],
       [3.06, 0.6, 0.4, 0],
       [3.8, 0.8, 0.4, 0],
-      [4.06, 1.75 * k, 1.42 * k, 0.5 * k],
-      [4.2, 1.78 * k, 1.42 * k, 0.5 * k],
+      [4.04, cab(3.3), 1.5 * k, 0.72 * k],
+      [4.11, cab(3.6), 1.34 * k, 0.72 * k],
+      [4.23, cab(3.6), 1.35 * k, 0.72 * k],
       [4.34, (portrait ? 3.6 : 5.6) * s, 3.0, 0],
       [4.6, (portrait ? 3.6 : 5.6) * s, 3.1, 0],
       [5.0, 5.4 * s, 3.1, 0],
@@ -244,6 +254,9 @@ function craneShots(m: CraneSpec, variantId: string, aspect: number, whole = fal
   };
 }
 
+/** 0 while the loader works, 1 once the backhoe reaches out (Chapter 3). */
+const digging = (cf: number) => smoothstep(2.2, 2.33, cf);
+
 function backhoeShots(aspect: number, whole = false): CameraShots {
   // Keep the stack outlet clear of the instrument strip on portrait screens.
   const exhaustY = aspect < 1 ? 1.95 : 1.78;
@@ -256,8 +269,18 @@ function backhoeShots(aspect: number, whole = false): CameraShots {
       { window: INTRO, points: body, intro: true },
       { window: [-0.7, 0, 0.94, 1.02], points: body, room: [1, 1.05] },
       { window: [0.94, 1.02, 1.24, 1.3], points: (gear) => [...body(gear), [-5.6, 2.3, 0], [-4.4, 0.2, 0], [2.9, 3.0, 1.25], [4.15, 2.3, 1.25]], room: [1, 1] },
-      { window: [1.99, 2.06, 2.9, 3.0], points: ({ tool }) => [...boxPoints(-8.85, 3.35 + tool, 0, 0, 0), [2.6, 4.2, 0], [-5.6, 6.35, 0], [-4.4, -5.05, 0]], room: [1, 1], underHud: true },
-      { window: [3.0, 3.06, 3.5, 3.58], points: body, room: [1.04, 1.04] },
+      // The loader works close to the machine. When the arm swings out, the frame opens to its
+      // whole reach: rear, height and depth.
+      {
+        window: [1.95, 2.02, 2.9, 3.0],
+        points: ({ tool }, cf) => {
+          const out = digging(cf);
+          return [...boxPoints(lerp(-3.0, -8.85, out), 3.35 + tool, 0, 0, 0), [2.6, 4.2, 0], [lerp(-2.4, -5.6, out), lerp(3.7, 6.35, out), 0], [lerp(-2.4, -4.4, out), lerp(0, -5.05, out), 0]];
+        },
+        room: [1, 1],
+        underHud: digging,
+      },
+      { window: [2.9, 3.0, 3.5, 3.58], points: body, room: [1.04, 1.04] },
       { window: [3.54, 3.62, 3.95, 4.02], points: [...boxPoints(-3.9, -1.1, 0, 2.5, 1.15), [-2.9, 3.65, 0], ...(whole ? boxPoints(-1.1, 3.35, 0, 1.2, 1.25) : [])], room: [1.04, 1.04] },
       { window: [4.24, 4.34, 4.95, 5.1], points: ({ tool }) => [...boxPoints(-5.3, 4.35 + tool, 0, 1.4, 0.6), [-4.0, 3.0, 0], [-1.0, 3.2, 0]], room: [1, 1.02] },
     ],
@@ -281,6 +304,9 @@ function backhoeShots(aspect: number, whole = false): CameraShots {
       // away from the chapter panel.
       [2.06, ch3.pos[0], ch3.pos[1], ch3.pos[2]],
       [2.82, ch3.pos[0] - 0.6, ch3.pos[1] + 0.4, ch3.pos[2] * 1.03],
+      // Back around the nose, as far away as on the way there
+      [2.92, 8.0, 5.0, -10.5],
+      [2.99, 12.0, 5.8, 0.5],
       [3.06, 6.2, 6.0, 7.2],
       [3.5, 4.8, 6.2, 8.0],
       // Round to the rear: stabilizers go down, the king post slides along its rails.
@@ -491,8 +517,8 @@ function tractorShots(L: ReturnType<typeof tractorLayout>, aspect: number): Came
       { window: INTRO, points: body, intro: true },
       { window: [-0.7, 0, 0.94, 1.02], points: body, room: [1, 1.05] },
       { window: [0.94, 1.02, 1.24, 1.3], points: body, room: [1, 1] },
-      { window: [1.98, 2.06, 2.95, 3.04], points: [...tool, ...body], room: [1, 1] },
-      { window: [3.04, 3.14, 3.92, 4.0], points: around, room: [1, 1] },
+      { window: [1.95, 2.02, 2.95, 3.05], points: [...tool, ...body], room: [1, 1] },
+      { window: [2.95, 3.05, 3.92, 4.0], points: around, room: [1, 1] },
       { window: [4.24, 4.34, 4.95, 5.1], points: body, room: [1.02, 1.05] },
     ],
     pos: [

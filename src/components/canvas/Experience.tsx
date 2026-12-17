@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Canvas, type RootState } from '@react-three/fiber';
-import { WebGLRenderer, type WebGLRendererParameters } from 'three';
+import { setConsoleFunction, WebGLRenderer, type WebGLRendererParameters } from 'three';
 import { Director } from './Director';
 import { Backdrop } from './Backdrop';
 import { CameraRig } from './CameraRig';
@@ -15,18 +15,31 @@ const StudioBaker = import.meta.env.DEV && location.hash === '#bake-studio' ? la
 /** Development tool, see studio/ClipRecorder.tsx. */
 const ClipRecorder = import.meta.env.DEV && location.hash.startsWith('#record') ? lazy(() => import('./studio/ClipRecorder')) : null;
 
+// React Three Fiber 9 still builds a THREE.Clock, which three.js calls deprecated. Nothing here
+// can change that, so this one message stays out of the visitors' consoles.
+setConsoleFunction((type, message, ...rest) => {
+  if (!message.startsWith('THREE.Clock:')) console[type](message, ...rest);
+});
+
 const setStageState = (value: 'ready' | 'loading') => {
   document.documentElement.dataset.stage = value;
 };
 
 const onReady = () => setStageState('ready');
 
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Waits until someone looks at the page: in the background a phone can refuse it the GPU. */
+const inView = async () => {
+  if (document.hidden) await new Promise((r) => document.addEventListener('visibilitychange', r, { once: true }));
+};
+
 export default function Experience() {
   // <Canvas> creates its renderer asynchronously, out of reach of an error boundary, so a
   // failure is carried into the next render.
   const [failure, setFailure] = useState<Error | null>(null);
   if (failure) throw failure;
-  // Bumped to rebuild the stage after the GPU drops the context (driver reset, sleep).
+  // Bumped to rebuild the stage after the GPU drops the context (driver reset, sleep, another
+  // app in front of the browser for a while).
   const [generation, setGeneration] = useState(0);
   const live = useRef(0);
 
@@ -45,7 +58,9 @@ export default function Experience() {
       s.gl.domElement.addEventListener('webglcontextlost', () => {
         if (live.current !== generation) return; // normal teardown of an old stage
         setStageState('loading');
-        setTimeout(() => setGeneration(generation + 1), 600);
+        void pause(600)
+          .then(inView)
+          .then(() => setGeneration(generation + 1));
       });
       // Dev-only handle for profiling (renderer.info, scene graph) in the console.
       if (import.meta.env.DEV) (window as unknown as { __r3f: unknown }).__r3f = s;
@@ -53,23 +68,34 @@ export default function Experience() {
     [generation],
   );
 
-  const createRenderer = useCallback(async (defaults: { canvas: unknown }) => {
-    try {
-      const renderer = new WebGLRenderer({
-        canvas: defaults.canvas as WebGLRendererParameters['canvas'],
-        antialias: true,
-        alpha: !!ClipRecorder, // the recorder cuts machines out of their background
-        stencil: false,
-        powerPreference: 'high-performance',
-      });
-      // Asked (and cached) now: during the first frame the answer would have to wait for the GPU.
-      renderer.capabilities.getMaxAnisotropy();
-      return renderer;
-    } catch (error) {
-      setFailure(new Error('WebGL 2 is not available', { cause: error }));
-      return new Promise<WebGLRenderer>(() => undefined); // the stage is about to be removed
-    }
-  }, []);
+  const createRenderer = useCallback(
+    async (defaults: { canvas: unknown }) => {
+      for (let attempt = 1; ; attempt++) {
+        try {
+          const renderer = new WebGLRenderer({
+            canvas: defaults.canvas as WebGLRendererParameters['canvas'],
+            antialias: true,
+            alpha: !!ClipRecorder, // the recorder cuts machines out of their background
+            stencil: false,
+            powerPreference: 'high-performance',
+          });
+          // Asked (and cached) now: during the first frame the answer would have to wait for the GPU.
+          renderer.capabilities.getMaxAnisotropy();
+          return renderer;
+        } catch (error) {
+          // A stage that has run before only has to wait for the GPU.
+          if ((generation > 0 || document.hidden) && attempt < 5) {
+            await pause(1500);
+            await inView();
+            continue;
+          }
+          setFailure(new Error('WebGL 2 is not available', { cause: error }));
+          return new Promise<WebGLRenderer>(() => undefined); // the stage is about to be removed
+        }
+      }
+    },
+    [generation],
+  );
 
   return (
     <Canvas

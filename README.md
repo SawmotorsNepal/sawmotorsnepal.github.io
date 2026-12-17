@@ -44,6 +44,7 @@ src/
 ├─ brand/                  ← FORMA and ACE logo paths from the leaflets (for drawing on the machines)
 ├─ assets/brand/           ← the same logos as SVG images
 ├─ assets/home/            ← loops and stills of the front page (see §9)
+├─ assets/stage/           ← one picture per machine that fills a phone's stage while the 3D loads (see §6)
 ├─ assets/studio-lights.webp ← baked reflections (see canvas/studio/)
 ├─ data/
 │  ├─ company.ts           ← every fact about SAW Motors: contacts, offices, hours, services
@@ -63,6 +64,7 @@ src/
 │  ├─ stage.ts             ← wake / sleep switch between the page and the WebGL stage; `play`: movement outside the chapters
 │  ├─ engineCycle.ts       ← four-stroke and crank maths, shared by the 3D engine and the panel
 │  ├─ engineMarkers.ts     ← numbered stations in the engine bay (3D ⇄ panel)
+│  ├─ layout.ts            ← which of the two page layouts is on, and its lines in pixels (see §6)
 │  ├─ freeArea.ts          ← the part of the screen the interface leaves free (for the camera)
 │  ├─ idle.ts              ← small jobs in idle time, late layout of hidden text
 │  ├─ text.ts              ← line breaks, minus signs and number grouping
@@ -103,12 +105,12 @@ src/
 │  │     └─ tractor/    TractorRig, TractorBody, hood, TractorImplements, tractorLayout, turning, tractorChoreography
 │  ├─ home/                ← front page: HomeHero, HomeStory, HomeCompany, LoopPicture, LocationMap, EnquiryForm
 │  ├─ scroll/              ← ScrollController (machine pages, Chapter-1 reset), HomeScroll (front page)
-│  └─ ui/                  ← TopBar, BrandTabs, ProductSwitcher, SawLogo, Contact, TractorPanel, TractorRange, TractorSilhouette, CompareTable, ChapterRail, ChapterOverlay, TelemetryHUD,
+│  └─ ui/                  ← TopBar, BrandTabs, ProductSwitcher, SawLogo, Contact, TractorPanel, TractorRange, TractorSilhouette, CompareTable, ChapterRail, ChapterPanels, ChapterSix, StagePicture, TelemetryHUD,
 │                            Logo, EngineMarkers, EnginePanels, SceneTabs, LoadChartTable, DipperPanel, CompactionPanel, AttachmentToggles, SpecComparison, ExportMap
 ├─ assets/fonts/            ← Archivo variable font in two files (page characters, accented letters) + its OFL licence
 └─ styles/
    ├─ theme.css             ← font, type voices, colour roles, the four grounds
-   ├─ global.css            ← shell, intro, chapter panels, HUD, responsive rules
+   ├─ global.css            ← shell, intro, chapter panels, HUD, the two layouts
    ├─ sheet.css             ← Chapter 6: spec sheet, tractor range, export map, contacts, footer
    └─ home.css              ← front page
 ```
@@ -117,7 +119,7 @@ src/
 
 ## 2. Architecture in one paragraph
 
-GSAP ScrollTrigger turns the scroll position into one number, the **chapter coordinate `cf`**. `−1…0` is the intro, `0…6` are the chapters, and Chapter *k* spans `[k−1, k)`. **Every** scroll-driven value is a pure function of `cf` via keyframe tracks: camera, boom luff and extension, articulation, outriggers, dig cycle, and the shader uniforms. `cf` and all per-frame values live in a plain mutable `transient` object. The R3F `useFrame` loop and the GSAP ticker read it, so scrolling never causes a React render. React re-renders only when the product, chapter, or a toggle changes.
+GSAP ScrollTrigger turns the scroll position into one number, the **chapter coordinate `cf`**. `−1…0` is the intro, `0…6` are the chapters, and Chapter *k* spans `[k−1, k)`. On phones and portrait tablets the text sets the pace instead: `measureStops()` pairs scroll positions with values of `cf`, so the machine always does what the reader is reading about. **Every** scroll-driven value is a pure function of `cf` via keyframe tracks: camera, boom luff and extension, articulation, outriggers, dig cycle, and the shader uniforms. `cf` and all per-frame values live in a plain mutable `transient` object. The R3F `useFrame` loop and the GSAP ticker read it, so scrolling never causes a React render. React re-renders only when the product, chapter, or a toggle changes.
 
 ```
 scroll ─► ScrollController ──► transient.cf ──► Director (useFrame −2): snap, shared uniforms, hydraulics
@@ -137,7 +139,7 @@ The switcher, the intro cards, the tractor range and the comparison-table header
    - `window.scrollTo({ top: chapterOffset(1), behavior: 'instant' })` jumps; `chapterOffset(1)` is the Chapter 1 trigger's exact `start`.
    - `ScrollTrigger.update()` syncs.
    - `transient.cf` is pinned to exactly `0`, so sub-pixel rounding can never leave the scene in the intro or at 0.0003.
-   - The scroll position is held for 450 ms, so leftover wheel or touch momentum cannot carry the page away from Chapter 1. Any new touch, click or key press releases it.
+   - The scroll position is held for 450 ms, and against a flick of the finger for as long as it pulls, so leftover momentum cannot carry the page away from Chapter 1. Any new touch, click or key press releases it.
 3. **Scene** (`Director.tsx`). On the next frame `resetRequested` becomes `snapThisFrame = true` for exactly one frame. In that frame every damped system jumps straight to its Chapter 1 target with zero damping: camera, boom, dipper, outriggers, stabilizers, the blueprint/x-ray uniforms and the hydraulic pressures and flow phases. Switching to a *different* product also remounts the rig (`key={product}`) and frees its merged geometry. Materials are shared by all machines, so nothing is recompiled. A rig mounting later (lazy chunk) snaps on its own first frame.
 
 The token-compare guard keeps React StrictMode's double effect run from causing a spurious jump. The `resetToken` effect is the only place that scrolls programmatically, apart from the chapter rail.
@@ -240,17 +242,25 @@ The rigs follow the brochures (`Forma FC-15.pdf`, `leaflet Forma FC-21.pdf`, `Fo
 
 ### Layouts by screen shape
 
-The rules are at the end of `styles/global.css`. `lib/freeArea.ts` measures what the panels, the readings and the headline leave free, and `CameraRig` chooses distance and image centre so that the whole machine, with its fitted attachments, fills that area. The points that must stay in view are the `subjects` in `cameraShots.ts`.
+A machine page has two layouts. `styles/global.css` chooses by the shape of the screen and sets `--reading`; `lib/layout.ts` reads the result, so the 3D framing and the scroll positions always agree with what is on screen. `READING_QUERY` repeats the rule for the pictures that have to be fetched before the styles are known: change both together.
 
 | Screen | Layout |
 |---|---|
-| Landscape | Panel beside the machine, instrument cluster bottom right |
-| Landscape ≤ 1100 px wide | Narrower panel, one-line instrument strip |
-| Landscape ≤ 520 px high (phones on their side) | Panel and strip shrink to the edges, notch-safe |
-| Portrait (phones, tablets, kiosks) | Bottom sheet. Closed, it shows the essentials and swipes scroll the story; "All details" opens the full specification. Chapter progress runs along the top bar |
+| Landscape from 901 × 521 px (laptops, desktops, tablets on their side) | **Beside**: fixed panels next to the machine, fading with the scroll; instrument cluster bottom right; up to 1100 px a narrower panel and a one-line strip |
+| Portrait (phones, tablets) | **Reading**: the 3D stage is a window under the top bar, the chapters are ordinary text that scrolls below it, the readings are one line along the lower edge of the stage |
+| Phones on their side, narrow windows | **Reading**, sideways: text on the left, stage on the right |
 | ≥ 1800 / 2400 / 3400 px wide | `--k` scales the whole interface by 1.14 / 1.4 / 2 |
 
-On phones the comparison table becomes one block per specification with a line per machine, so nothing scrolls sideways. `cameraShots.ts → portraitDolly` sets how far the camera backs away per chapter on narrow screens.
+- **Reading layout.** Four lengths describe it: `--stage-x` and `--stage-h` (the window of the stage), `--text` (width of the text) and `--rest` (the line on which a chapter comes to rest). The text passes under the stage, Chapter 6 passes over it. Nothing lies on the machine, nothing has to be opened, and no text is cut off.
+- **Top bar on phones:** company, brands and price question in the first line, the four machines in the second, the progress of the chapters along its lower edge.
+- **The stage is never empty.** A picture of the machine (`StagePicture.tsx`, `assets/stage/`) is there with the first text. The live stage takes its place once it has its paint, and nothing jumps, because both put the machine in the same spot: the picture shows a third more studio than a phone's stage, `shapes.json` holds the proportions of each machine, and `.stage-picture` works out its size by the rule of `measureWindow` in `lib/freeArea.ts`. Change them together. On a device without WebGL 2 the picture stays, on laptops too. A machine chosen later arrives as a blueprint and gets its paint by itself within 1.7 s. After a change to a machine or to the opening shot, record the pictures and `shapes.json` again: http://localhost:5173/#record:stage
+- **Camera.** `lib/freeArea.ts` measures what the interface leaves free, and `CameraRig` chooses distance and image centre so that the whole machine, with its fitted attachments, fills that area. The points that must stay in view are the `subjects` in `cameraShots.ts`. Where one subject follows another, let the second fade in exactly while the first fades out; in a gap the machine can leave the picture.
+- **Labels on the engine** (`MarkerProjector.tsx`) move apart by themselves and stay inside the stage.
+- **Chapter 6 on phones:** the groups of the specification table fold, two or three tractors stand in columns under their names, and more machines are listed line by line. Nothing scrolls sideways.
+- **Browser bars.** A phone shows about 60 to 90 px less while the browser shows its bars, and that is how every visit starts. Sizes that must not jump use `svh`; check a change with the bars shown and hidden, not only at the full size of the screen.
+- **Notches.** A phone held sideways keeps 47 to 62 px free on both sides for its camera. Text, buttons and the place of the machine stay clear of it (`--gutter`, `layout.notch`).
+- **Three browser engines.** Safari and Firefox lay some things out differently from Chrome: Safari gave the front page's opening scene wrong rows through `subgrid`, so they are written out. Look at a change in all three, on a phone's and on a laptop's screen. Playwright brings WebKit, the engine of Safari, to Windows.
+- **Nothing may stick out sideways.** A phone lays out the whole page, with everything fixed on it, as wide as its widest part. `contain-intrinsic-size: auto 3600px` once reserved that number as a *width* too, and every ACE page came up four times too wide and looked empty. Use `contain-intrinsic-height`; `.scroller` also clips what sticks out.
 
 ### Interface theme
 
@@ -283,7 +293,7 @@ The table is from the FORMA-only site on an idle laptop. Measured again on 2026-
 
 Scrolling ran at 59–60 fps on this laptop when idle, and at 40–48 fps with other programs using most of the processor. A frame takes about 20 draw calls.
 
-- **The page is finished HTML** (`vite.prerender.ts`). Text, cards and the comparison table are rendered at build time and hydrated later, and the style sheet and the main typeface are part of the file. A button pressed before the app has started is replayed. Components therefore must render the same on the server: no `window` during render.
+- **The page is finished HTML** (`vite.prerender.ts`), and so are `404.html` (a mistyped address shows the front page), `robots.txt` and, with `SITE_URL`, `sitemap.xml`. Text, cards and the comparison table are rendered at build time and hydrated later, and the style sheet and the main typeface are part of the file. A button pressed before the app has started is replayed. Components therefore must render the same on the server: no `window` during render.
 - **Hidden text is laid out in idle time** (`lib/idle.ts`, `data-laid`). Setting 36 cuts of the typeface at once costs a third of a second.
 - **The machine arrives in three steps** (`Stage.tsx`). First the hologram, with small shaders (`draft`). Behind it the painted materials, which take seconds to compile on a small laptop; the Chapter 1 scan waits for them (`stage.painted`). Then, in idle time, the engine bay (`engineBuilt`), the envelope and the soil.
 - **Reflections are baked.** Filtering the studio lights blocked the page for 0.9 s, so the result ships as a 28 kB picture. After a change in `studio/StudioLights.tsx`, open http://localhost:5173/#bake-studio and save the download as `src/assets/studio-lights.webp`.
@@ -298,11 +308,14 @@ Scrolling ran at 59–60 fps on this laptop when idle, and at 40–48 fps with o
 - **No `backdrop-filter`.** Blurring a live canvas re-filters every panel on every frame, so panels use a more opaque background instead.
 - **The export map costs nothing at load.** Its dots are computed shortly before it scrolls into view, and its animations run only while visible.
 - **Camera follows the path.** The camera damps the *chapter coordinate*, not its position, so a fast scrollbar drag still follows the choreographed path (orbiting around the machine) instead of cutting through it. A projection `setViewOffset` keeps the subject clear of the chapter panel without hand-tuned shots.
+- **Phones draw less.** In the reading layout the canvas is only as large as the stage, about 40 % of the screen, so each picture costs less than half and can be sharper.
+- **The first picture waits for nothing that cannot be seen** (`data-first` in `index.html`): chapters further down and Chapter 6 join right after the first paint. The landing screen above Chapter 1 must be there from the start: adding it later moves the whole page in the eyes of the browser and spoils the layout shift score.
+- **Older iPhones.** iPhone 6s, 7 and SE stay on iOS 15. `build.target` in `vite.config.ts` translates class syntax that they cannot read, and the source must not use look-behind in regular expressions (`(?<=`, `(?<!`): one of them keeps the whole script from starting there.
+- **A phone can take the GPU away** from a page in the background, for example while the visitor writes on WhatsApp. `Experience.tsx` then builds the stage again as soon as the page is in view; the chapter and the machine stay as they were.
 - **Mobile & ScrollTrigger.**
   - `ScrollTrigger.config({ ignoreMobileResize: true })`, so address-bar show/hide doesn't trigger refreshes.
-  - Section heights use `lvh` and panels use `svh`, so scroll offsets stay stable.
-  - The canvas host is a fixed `100lvh` box, so the canvas doesn't resize either.
-  - On portrait screens the camera lifts the subject into the gap between the instrument strip and the bottom sheet (vertical view offset) and dollies back.
+  - Section heights use `lvh`, panels and the stage of the reading layout use `svh`, so neither scroll offsets nor the canvas change while the bars hide.
+  - A turned phone gets the other layout and stays at the same place in the story.
   - `prefers-reduced-motion` disables parallax and camera damping.
   - `history.scrollRestoration = 'manual'`: an address decides where its page opens, and the back button returns to the same place in the front page's story.
 

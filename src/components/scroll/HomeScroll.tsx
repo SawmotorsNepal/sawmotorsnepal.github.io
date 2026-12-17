@@ -4,6 +4,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { STORY } from '../../data/homeStory';
 import { sceneAt } from '../../data/engineScenes';
 import { layOut, whenIdle } from '../../lib/idle';
+import { measureLayout } from '../../lib/layout';
 import { returnTo } from '../../lib/navigate';
 import { play, setStageCovered, stage, wake } from '../../lib/stage';
 import { clamp, lerp } from '../../lib/tracks';
@@ -20,6 +21,13 @@ gsap.registerPlugin(ScrollTrigger);
 export function HomeScroll() {
   useLayoutEffect(() => {
     ScrollTrigger.config({ ignoreMobileResize: true });
+    // The camera needs the height that can be seen (freeArea.ts).
+    measureLayout();
+    const onResize = () => {
+      measureLayout();
+      wake();
+    };
+    window.addEventListener('resize', onResize);
     const root = document.querySelector<HTMLElement>('.home')!;
     const bar = document.getElementById('home-bar');
     const scenes: ScrollTrigger[] = [];
@@ -96,6 +104,7 @@ export function HomeScroll() {
     window.addEventListener('pointermove', onMove, { passive: true });
     return () => {
       stopLaying();
+      window.removeEventListener('resize', onResize);
       window.removeEventListener('pointermove', onMove);
       ScrollTrigger.removeEventListener('refresh', onRefresh);
       ctx.revert();

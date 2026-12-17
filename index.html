@@ -19,18 +19,22 @@
         },
       };
       document.addEventListener('click', window.earlyClick, true);
+      // Until the first picture is out, only the text that can be seen is laid out (see global.css).
+      document.documentElement.dataset.first = '';
+      // A machine's own address opens at Chapter 1, below the landing screen of its brand.
+      if (/^\/(forma|ace)\/[^/]+/.test(location.pathname)) document.documentElement.dataset.start = 'chapter';
     </script>
   </head>
   <body>
     <div id="root"></div>
     <script>
-      // A machine's own address opens at Chapter 1, also before the app has started.
-      (function () {
-        var first = /^\/(forma|ace)\/[^/]+/.test(location.pathname) && document.getElementById('chapter-1');
-        if (!first) return;
-        document.documentElement.dataset.start = 'chapter';
-        first.scrollIntoView();
-      })();
+      // Before the first paint, and long before the app: go to where the address points.
+      if (document.documentElement.dataset.start) document.querySelector('.chapter__start')?.scrollIntoView();
+      requestAnimationFrame(function () {
+        setTimeout(function () {
+          delete document.documentElement.dataset.first;
+        });
+      });
     </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>

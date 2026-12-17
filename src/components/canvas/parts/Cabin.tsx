@@ -95,10 +95,10 @@ export function OperatorSeat({ position, height = 0.48, facing = 1 }: { position
   return (
     <group position={position as Vec} rotation={[0, facing > 0 ? 0 : Math.PI, 0]}>
       <mesh geometry={geo.box(0.34, height - 0.1, 0.3, 0.03)} material={mats.graphite} position={[0, (height - 0.1) / 2, 0]} />
-      <mesh geometry={plate([[-0.24, 0, 0.04], [0.26, 0, 0.05], [0.26, 0.1, 0.05], [0.16, 0.13, 0.06], [-0.24, 0.1, 0.04]], 0.46, { bevel: 0.03 })} material={mats.trim} position={[0, height - 0.08, 0]} />
-      <mesh geometry={plate([[-0.06, 0, 0.04], [0.07, 0.02, 0.04], [-0.03, 0.6, 0.06], [-0.14, 0.58, 0.05]], 0.44, { bevel: 0.03 })} material={mats.trim} position={[-0.2, height - 0.02, 0]} />
+      <mesh geometry={plate([[-0.24, 0, 0.04], [0.26, 0, 0.05], [0.26, 0.1, 0.05], [0.16, 0.13, 0.06], [-0.24, 0.1, 0.04]], 0.46, { bevel: 0.03 })} material={mats.interior} position={[0, height - 0.08, 0]} />
+      <mesh geometry={plate([[-0.06, 0, 0.04], [0.07, 0.02, 0.04], [-0.03, 0.6, 0.06], [-0.14, 0.58, 0.05]], 0.44, { bevel: 0.03 })} material={mats.interior} position={[-0.2, height - 0.02, 0]} />
       {zs.map((s) => (
-        <mesh key={s} geometry={geo.box(0.3, 0.045, 0.06, 0.02)} material={mats.trim} position={[0.0, height + 0.2, s * 0.26]} />
+        <mesh key={s} geometry={geo.box(0.3, 0.045, 0.06, 0.02)} material={mats.interior} position={[0.0, height + 0.2, s * 0.26]} />
       ))}
     </group>
   );
@@ -109,12 +109,13 @@ export function SteeringColumn({ position, length = 0.5, tilt = 0.5, radius = 0.
   const mats = useMats();
   return (
     <group position={position as Vec} rotation={[0, 0, tilt]}>
-      <mesh geometry={geo.cylY0(0.032, length, 14)} material={mats.trim} />
+      <mesh geometry={geo.cylY0(0.032, length, 14)} material={mats.interior} />
       <group position={[0, length, 0]}>
-        <mesh geometry={geo.torus(radius, 0.017)} material={mats.trim} rotation={[Math.PI / 2, 0, 0]} />
+        <mesh geometry={geo.torus(radius, 0.017)} material={mats.interior} rotation={[Math.PI / 2, 0, 0]} />
         <mesh geometry={geo.cyl(0.045, 0.06, 0.05, 18)} material={mats.graphite} />
-        {[0, 2.094, 4.189].map((a) => (
-          <mesh key={a} geometry={geo.box(radius, 0.014, 0.03, 0.005)} material={mats.trim} position={[(Math.cos(a) * radius) / 2, 0, (Math.sin(a) * radius) / 2]} rotation={[0, -a, 0]} />
+        {/* one spoke towards the operator: the gap above it leaves the instruments in view */}
+        {[Math.PI / 3, Math.PI, -Math.PI / 3].map((a) => (
+          <mesh key={a} geometry={geo.box(radius, 0.014, 0.03, 0.005)} material={mats.interior} position={[(Math.cos(a) * radius) / 2, 0, (Math.sin(a) * radius) / 2]} rotation={[0, -a, 0]} />
         ))}
       </group>
     </group>
@@ -129,7 +130,7 @@ export function Levers({ at, height = 0.2, lean = 0 }: { at: readonly V3[]; heig
       {at.map((p, i) => (
         <group key={i} position={p as Vec} rotation={[0, 0, lean]}>
           <mesh geometry={geo.cylY0(0.008, height, 8)} material={mats.steel} />
-          <mesh geometry={geo.sphere(0.024, 12)} material={mats.trim} position={[0, height, 0]} />
+          <mesh geometry={geo.sphere(0.024, 12)} material={mats.interior} position={[0, height, 0]} />
         </group>
       ))}
     </>
@@ -141,7 +142,7 @@ export function Dashboard({ position, width, face }: { position: V3; width: numb
   const mats = useMats();
   return (
     <group position={position as Vec}>
-      <mesh geometry={plate([[-0.1, -0.22, 0.03], [0.1, -0.22, 0.03], [0.1, 0.02, 0.03], [0.02, 0.13, 0.04], [-0.09, 0.02, 0.03]], width, { bevel: 0.015 })} material={mats.graphite} />
+      <mesh geometry={plate([[-0.1, -0.22, 0.03], [0.1, -0.22, 0.03], [0.1, 0.02, 0.03], [0.02, 0.13, 0.04], [-0.09, 0.02, 0.03]], width, { bevel: 0.015 })} material={mats.interior} />
       <group position={[-0.042, 0.087, 0]} rotation={[0, -Math.PI / 2, 0]}>
         <group rotation={[-0.78, 0, 0]}>
           <InstrumentCluster width={0.36} height={0.155} face={face} />

@@ -10,6 +10,9 @@
  *    about the next.
  *  - It never goes below one rendered pixel per CSS pixel. If stepping down does not
  *    make frames faster, the machine is CPU-bound and the sharper level is restored.
+ *  - A change of size is not free: on a small laptop it holds the page up for a tenth of a
+ *    second. So the ratio only climbs while nobody scrolls (`quiet`), where a pause goes
+ *    unnoticed. Steps down happen at once, because slow frames are the worse evil.
  *  - With `pace` 2 it judges a stage that only draws every second frame: there is twice the
  *    time for each, so the ladder has one more step.
  */
@@ -38,6 +41,8 @@ export class ResolutionGovernor {
   private floorUntil = 0;
   private before = 0;
   private fastWindows = 0;
+  /** The last step down did not help and is taken back at the next quiet moment. */
+  private owed = false;
   private last = 0;
   private skip = 0;
   private elapsed = 0;
@@ -67,6 +72,7 @@ export class ResolutionGovernor {
     this.pause = FIRST_PAUSE_MS;
     this.floorUntil = 0;
     this.before = 0;
+    this.owed = false;
     this.clear();
   }
 
@@ -76,8 +82,8 @@ export class ResolutionGovernor {
     this.skip = 4;
   }
 
-  /** Call once per drawn frame while something is moving. */
-  tick(now: number): void {
+  /** Call once per drawn frame while something is moving. `quiet`: but nobody scrolls. */
+  tick(now: number, quiet: boolean): void {
     const dt = now - this.last;
     this.last = now;
     // Gaps are sleeps or one-off hitches (product switch, tab change), not frame time.
@@ -99,13 +105,18 @@ export class ResolutionGovernor {
     const late = this.samples[Math.floor(n * 0.88)];
     this.clear();
     if (now > this.retryAt) this.ceiling = this.top;
+    if (this.owed && quiet) {
+      this.owed = false;
+      this.to(this.level + 1);
+      return;
+    }
 
     if (this.before > 0) {
       const helped = mean < this.before * MIN_GAIN;
       this.before = 0;
       if (!helped) {
         this.floorUntil = now + 20000;
-        this.to(this.level + 1);
+        this.owed = true;
         return;
       }
     }
@@ -121,7 +132,7 @@ export class ResolutionGovernor {
       this.to(this.level - (median > 31 * this.pace ? 2 : 1));
       return;
     }
-    if (median <= FAST_MS * this.pace && ++this.fastWindows >= 2 && this.level < this.ceiling) {
+    if (median <= FAST_MS * this.pace && ++this.fastWindows >= 2 && this.level < this.ceiling && quiet) {
       this.fastWindows = 0;
       this.to(this.level + 1);
     }

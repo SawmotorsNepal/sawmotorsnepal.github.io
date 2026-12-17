@@ -223,6 +223,7 @@ export function createBackdropMaterial(base: string): ShaderMaterial {
       uGlow: { value: new Color('#39424e') },
       uCentre: { value: [0.62, 0.52] },
       uAspect: { value: 1.6 },
+      uSpan: { value: 1 },
     },
     depthTest: false,
     depthWrite: false,

@@ -3,6 +3,7 @@ import { useThree } from '@react-three/fiber';
 import type { DirectionalLight, Mesh, ShadowMaterial } from 'three';
 import { FORMA_ORDER, type ProductId } from '../../../data/machines';
 import { STORY } from '../../../data/homeStory';
+import shapes from '../../../assets/stage/shapes.json';
 import { pathOf } from '../../../data/routes';
 import { ALL_TRACTORS, productOfModel, type DriveType, type TractorModelId } from '../../../data/tractors';
 import { framing } from '../../../lib/freeArea';
@@ -18,6 +19,8 @@ import { isSmall, mp4, standardColours, type Sample } from './mp4';
  *   - the pictures of the front page, still and loop: groups, doors, services → src/assets/home/
  *   - a still per scene of the story                                          → src/assets/home/
  *   - one preview picture per machine page, for shared links                  → public/og/
+ *   - one picture per machine that fills the stage of a phone while it loads  → src/assets/stage/
+ *     (with shapes.json, their proportions)
  * Run it again after a change to a machine, the lights or the camera. `#record:group|og-ace`
  * records only the files whose names match.
  */
@@ -69,8 +72,12 @@ interface File {
 /** A machine in the dark studio, placed by the choreographed camera. */
 interface StudioJob extends File, Subject {
   camera: readonly [from: number, to: number];
-  /** Where the machine may stand, as shares of the picture: x0, x1, y0, y1. */
+  /** Where the machine may stand, as shares of the view: x0, x1, y0, y1. */
   area: readonly [number, number, number, number];
+  /** The picture shows this many times that view: the same machine with more studio around it. */
+  beyond?: number;
+  /** Takes the camera of a machine's own page. The front page's keeps room for what it plays. */
+  page?: 'machine';
 }
 /** Machines cut out of the studio and set one in front of the other, the rear one first. */
 export interface CutoutJob extends File {
@@ -142,6 +149,8 @@ const GROUPS: readonly CutoutJob[] = [
     ],
   },
 ];
+/** The same two groups for phones: a third of the data, and easier to play. Only the films are used. */
+const SMALL_GROUPS: readonly CutoutJob[] = GROUPS.map((g) => ({ ...g, name: `${g.name}-small`, width: 640, height: 800 }));
 /** Single machines: in their own pool of light for the two brand doors, on colour for the four services. */
 const single = (name: string, size: Omit<CutoutJob, 'name' | 'layers'>, layer: CutoutJob['layers'][number]): CutoutJob => ({ name, ...size, layers: [layer] });
 const AT_DOOR = { ...LOOP, width: 900, height: 640, ground: DOOR, light: LIGHT } as const;
@@ -167,6 +176,15 @@ const PREVIEWS: readonly StudioJob[] = [
   ...FORMA_ORDER.map((id): StudioJob => ({ ...PREVIEW, name: `og-${slug(pathOf({ page: 'product', id }))}`, product: id })),
   ...ALL_TRACTORS.map((m): StudioJob => ({ ...PREVIEW, name: `og-${slug(pathOf({ page: 'product', id: productOfModel(m.id), model: m.id }))}`, product: productOfModel(m.id), model: m.id })),
 ];
+
+/**
+ * Opening shot of Chapter 1 for the stage of phones and portrait tablets (StagePicture.tsx): the
+ * machine as the live camera frames it on a common phone (measureWindow in freeArea.ts), and a
+ * third more studio on every side. The page cuts it to the shape of its own stage, so that the
+ * machine stands where the live one will. Sizes and shares also stand in global.css (.stage-picture).
+ */
+const STAGE = { width: 1280, height: 900, rig: REST, camera: [0, 0], area: [0.035, 0.965, 0.04, 0.96], beyond: 4 / 3, page: 'machine', type: 'webp' } as const;
+const STAGES: readonly StudioJob[] = PREVIEWS.map(({ name, product, model }): StudioJob => ({ ...STAGE, name: name.replace('og-', 'stage-'), product, model }));
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -276,8 +294,11 @@ export default function ClipRecorder() {
       lightFrom(1);
       stage.view = null;
       stage.aids = job.name.startsWith('story-');
-      const [x0, x1, y0, y1] = job.area;
+      const beyond = job.beyond ?? 1;
+      const [x0, x1, y0, y1] = job.area.map((share) => 0.5 + (share - 0.5) / beyond);
+      framing.beyond = beyond;
       framing.fixed = { x0: x0 * job.width, x1: x1 * job.width, y0: y0 * job.height, y1: y1 * job.height };
+      useExperienceStore.setState({ page: job.page ?? 'home' });
       await prepare(job, job);
       const at = (i: number) => pose(job, frames ? i / frames : 0, job.camera);
       await settle(at, frames);
@@ -340,6 +361,7 @@ export default function ClipRecorder() {
       throw new Error(`${job.name} has no layers`);
     };
 
+    const proportions: Record<string, number> = { ...shapes };
     const record = async (job: Job) => {
       const frames = (job.seconds ?? 0) * FPS;
       picture.width = job.width;
@@ -347,6 +369,10 @@ export default function ClipRecorder() {
       ctx.imageSmoothingQuality = 'high';
       const draw = 'layers' in job ? await cutout(job, frames) : await studio(job, frames);
       await draw(0);
+      if (job.name.startsWith('stage-')) {
+        proportions[job.name] = Math.round(framing.shape * 1000) / 1000;
+        hand('shapes.json', new Blob([`${JSON.stringify(proportions, null, 2)}\n`], { type: 'application/json' }));
+      }
       hand(`${job.name}.${job.type}`, await toBlob(job.type === 'webp' ? 'image/webp' : 'image/jpeg', job.type === 'webp' ? 0.82 : 0.84));
       if (!frames) return;
 
@@ -392,7 +418,7 @@ export default function ClipRecorder() {
       get().setFrameloop('never');
       time = get().clock.elapsedTime;
       // For scripts that try out a camera before it is written down here.
-      const jobs: readonly Job[] = [...GROUPS, ...CUTOUTS, ...SCENES, ...PREVIEWS];
+      const jobs: readonly Job[] = [...GROUPS, ...SMALL_GROUPS, ...CUTOUTS, ...SCENES, ...PREVIEWS, ...STAGES];
       Object.assign(window, { __record: record, __jobs: jobs });
       const wanted = new RegExp(decodeURIComponent(location.hash).split(':')[1] ?? '');
       for (const job of jobs.filter((j) => wanted.test(j.name))) {

@@ -100,6 +100,9 @@ button {
   background-size: 19.53px 100%; /* 16px / sin(55°): one seamless repeat */
   animation: tape 0.9s linear infinite;
 }
+.stage-picture {
+  display: none; /* only in the reading layout */
+}
 .stage-status__unsupported,
 [data-stage='ready'] .stage-status,
 [data-stage='unsupported'] .stage-status__loading {
@@ -107,6 +110,34 @@ button {
 }
 [data-stage='unsupported'] .stage-status__unsupported {
   display: inline;
+}
+/* No 3D on this device: there are no readings without a machine that moves, and its picture
+   takes the stage (in the reading layout it stands there already). */
+[data-stage='unsupported'] .hud {
+  display: none;
+}
+@media (orientation: landscape) and (min-width: 901px) and (min-height: 521px) {
+  [data-stage='unsupported'] .canvas-shell--machine {
+    opacity: 1;
+  }
+  [data-stage='unsupported'] .stage-picture {
+    display: block;
+  }
+  [data-stage='unsupported'] .stage-picture img {
+    position: absolute;
+    left: 66%;
+    top: 54%;
+    width: min(78vw, 170vh);
+    max-width: none;
+    height: auto;
+    transform: translate(-50%, -50%);
+    -webkit-mask: linear-gradient(90deg, transparent 4%, #000 26%);
+    mask: linear-gradient(90deg, transparent 4%, #000 26%);
+  }
+  [data-stage='unsupported'] .stage-status {
+    inset: auto clamp(72px, 6vw, 96px) 24px auto;
+    translate: none;
+  }
 }
 @keyframes tape {
   to {
@@ -207,6 +238,9 @@ button {
 .ask .icon {
   width: 19px;
   height: 19px;
+}
+.ask__short {
+  display: none;
 }
 .logo {
   display: block;
@@ -365,15 +399,9 @@ button {
 
 /* ── Chapter panels ────────────────────────────────────────────────────── */
 
-.overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 12;
-  pointer-events: none;
-}
-
 .panel {
-  position: absolute;
+  position: fixed;
+  z-index: 12;
   top: calc(50% + 16px);
   translate: 0 -50%;
   left: var(--gutter);
@@ -391,8 +419,27 @@ button {
 .panel:not([data-laid]) {
   content-visibility: hidden;
 }
-/* First paint of a machine's own address: its panel is there before the app has started. */
-[data-start='chapter'] .overlay .panel:first-child {
+/* The very first picture does not wait for text that is still out of sight (index.html). */
+[data-first] :is(.chapter:not(#chapter-1) .panel, .chapter-six),
+[data-first]:not([data-start]) #chapter-1 .panel {
+  content-visibility: hidden;
+  contain-intrinsic-height: auto 760px;
+}
+/* A machine's own address opens at Chapter 1, and its panel is there before the app has started.
+   The marker stands where the top of the screen has to be. Browsers that do not know this
+   property are scrolled there by index.html. */
+.chapter__start {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  visibility: hidden;
+}
+[data-start='chapter'] .chapter__start {
+  scroll-initial-target: nearest;
+}
+[data-start='chapter'] #chapter-1 .panel {
   opacity: 1 !important;
   visibility: visible !important;
   content-visibility: visible;
@@ -426,11 +473,6 @@ button {
   background: linear-gradient(transparent, var(--plate-solid));
   pointer-events: none;
 }
-/* Opens the bottom sheet on portrait screens; there is room for everything elsewhere. */
-.panel__more {
-  display: none;
-}
-
 .kicker {
   margin: 0 0 14px;
   display: flex;
@@ -494,6 +536,7 @@ button {
 }
 .stats__row dd {
   margin: 0;
+  overflow-wrap: anywhere;
   color: var(--ink);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -1045,19 +1088,18 @@ button {
   background: var(--live);
   box-shadow: 0 0 0 3px rgba(54, 198, 255, 0.3);
 }
-/* Leader line up to the label, or down for the stations low on the engine */
-.marker::after {
-  content: '';
+/* Leader line and label: placed by MarkerProjector, which keeps labels apart and on the stage. */
+.marker__line {
   position: absolute;
-  bottom: 4px;
+  top: 0;
+  left: 0;
   width: 1px;
-  height: var(--lead, 44px);
+  height: 1px;
   background: var(--live);
+  transform-origin: top;
 }
 .marker__tag {
   position: absolute;
-  bottom: calc(var(--lead, 44px) + 2px);
-  left: -12px;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -1069,23 +1111,6 @@ button {
   font-weight: 700;
   line-height: 1.1;
   white-space: nowrap;
-}
-
-/* Parts low on the engine are labelled from below. */
-.marker--below::after {
-  top: 4px;
-  bottom: auto;
-}
-.marker--below .marker__tag {
-  top: calc(var(--lead, 44px) + 2px);
-  bottom: auto;
-}
-
-.marker--left .marker__tag {
-  left: auto;
-  right: -12px;
-  flex-direction: row-reverse;
-  padding: 3px 3px 3px 11px;
 }
 
 /* ── HUD: instrument cluster ────────────────────────────────────────────────
@@ -1262,11 +1287,19 @@ button {
 .scroller {
   position: relative;
   z-index: 5;
+  /* A phone widens the whole page, with everything that is fixed on it, as soon as one thing
+     sticks out on the side. So nothing may. */
+  overflow-x: clip;
+}
+/* Here the parts of the page choose their own height, because the panels lie above the stage's labels. */
+.scroller--machine {
+  z-index: auto;
 }
 
 /* Lettering on top, machine in the middle, machines to choose from at the foot. */
 .intro {
   position: relative;
+  z-index: 5;
   min-height: calc(var(--vh-l) * 100);
   display: grid;
   grid-template-rows: 1fr auto;
@@ -1455,30 +1488,31 @@ button {
   }
 }
 
-/* Chapters 1–5: pure scroll length. Identical for every product. */
-.chapter-spacer {
+/* Chapters 1–5: pure scroll length, identical for every product. Their panels are fixed. */
+.chapter {
+  position: relative;
   height: calc(var(--vh-l) * 260);
   pointer-events: none;
 }
 /* Chapter 2 tells four scenes: hydraulics, engine power, coolant, exhaust. */
-.chapter-spacer[data-chapter='2'] {
+.chapter[data-chapter='2'] {
   height: calc(var(--vh-l) * 860);
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
-   Layouts by SCREEN SHAPE, not by device:
+   Two layouts, chosen by the SHAPE of the screen, not by the device:
 
-     landscape               panel beside the machine, cluster bottom right
-     landscape ≤ 1100 px     narrower panel, instrument strip
-     landscape ≤ 520 px high phones on their side: both shrink to the edges
-     portrait                bottom sheet + instrument strip (phones, tablets, kiosks)
+     BESIDE    landscape, at least 901 × 521 px: panels beside the machine, cluster bottom right
+     READING   everything else: portrait screens, phones on their side, narrow windows
 
-   CameraRig uses the same portrait rule to place the machine in the free area.
+   lib/layout.ts explains what they do and reads `--reading` and the lengths below.
    ───────────────────────────────────────────────────────────────────────────── */
+
+/* ═════════════ BESIDE THE MACHINE ═════════════ */
 
 /* ── Short laptop screens (1366 × 768): everything above the fold ──────── */
 
-@media (max-height: 800px) and (orientation: landscape) {
+@media (orientation: landscape) and (min-width: 901px) and (min-height: 521px) and (max-height: 800px) {
   .intro {
     gap: 14px;
   }
@@ -1537,13 +1571,46 @@ button {
     display: none; /* the rack of machines needs the full width */
   }
 }
+@media (max-width: 1320px) {
+  .topbar__brand {
+    gap: 10px;
+  }
+  .ask__long {
+    display: none;
+  }
+  .ask {
+    padding: 0 11px;
+  }
+}
 @media (max-width: 1240px) {
   .card__brand {
     display: none;
   }
 }
-/* Small landscape screens: four narrow columns */
-@media (max-width: 1000px) and (orientation: landscape) {
+
+/* ── Limited width (tablets on their side): narrower panel, instrument strip ── */
+
+@media (max-width: 1100px) {
+  .kicker__text {
+    font-stretch: 90%;
+  }
+  .switcher__btn {
+    min-width: 0;
+    padding-inline: 14px;
+  }
+}
+@media (orientation: landscape) and (min-width: 901px) and (min-height: 521px) and (max-width: 1100px) {
+  .panel {
+    width: min(390px, 44%);
+  }
+  /* The strip fills the width that the panel and the rail leave free (in % of the fixed
+     layer, because vw would count the scrollbar in). */
+  .hud {
+    bottom: 14px;
+    width: min(560px, calc(100% - min(390px, 44%) - var(--gutter) - clamp(72px, 6vw, 96px) - 16px));
+  }
+}
+@media (orientation: landscape) and (min-width: 901px) and (min-height: 521px) and (max-width: 1000px) {
   .card {
     padding-inline: 14px 10px;
   }
@@ -1555,132 +1622,6 @@ button {
   }
   .card__figure {
     font-size: clamp(26px, 3.6vw, 34px);
-  }
-}
-
-/* ── Landscape, limited width: narrower panel, instrument strip ────────── */
-
-@media (max-width: 1100px) and (orientation: landscape) {
-  .panel {
-    width: min(390px, 44%);
-  }
-  /* The strip fills the width that the panel and the rail leave free (in % of the fixed
-     layer, because vw would count the scrollbar in). */
-  .hud {
-    bottom: 14px;
-    width: min(560px, calc(100% - min(390px, 44%) - var(--gutter) - clamp(72px, 6vw, 96px) - 16px));
-  }
-}
-
-@media (max-width: 1320px) {
-  .topbar__brand {
-    gap: 10px;
-  }
-  .ask span {
-    display: none;
-  }
-  .ask {
-    padding: 0 11px;
-  }
-}
-@media (max-width: 1100px) {
-  .kicker__text {
-    font-stretch: 90%;
-  }
-  .switcher__btn {
-    min-width: 0;
-    padding-inline: 14px;
-  }
-}
-
-/* ── Compact top bar: every portrait screen, narrow windows, phones on their side ── */
-
-@media (orientation: portrait), (max-width: 820px), (max-height: 520px) {
-  :root {
-    --bar: 56px;
-  }
-  .topbar {
-    grid-template-columns: auto 1fr auto;
-    gap: 12px;
-  }
-  .saw-plate .saw {
-    height: clamp(26px, 5.6vw, 34px);
-  }
-  .brands__tab {
-    min-height: 38px;
-    padding: 0 10px;
-  }
-  .switcher {
-    justify-self: center;
-  }
-  .switcher__type {
-    display: none;
-  }
-  .switcher__btn {
-    min-height: 40px;
-    align-content: center;
-    padding: 6px 12px;
-  }
-}
-
-@media (max-width: 560px) {
-  .topbar {
-    grid-template-columns: auto 1fr;
-    gap: 8px;
-    padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
-  }
-  .topbar--home {
-    grid-template-columns: auto 1fr auto;
-  }
-  .topbar:not(.topbar--home) .topbar__meta {
-    display: none; /* the progress bar and the panel both name the chapter */
-  }
-  .topbar__brand {
-    gap: 6px;
-  }
-  .saw-plate {
-    padding: 3px 5px 2px;
-  }
-  .saw-plate .saw {
-    height: clamp(23px, 7.2vw, 32px);
-  }
-  /* Both brands stand on top of each other, so that the four machines fit beside them. */
-  .topbar__brand .brands {
-    flex-direction: column;
-  }
-  .topbar__brand .brands__tab {
-    min-height: 23px;
-    padding: 0 7px;
-  }
-  .topbar__brand .brands__tab .logo {
-    height: 9px;
-  }
-  .topbar__brand .brands__tab .logo--ace {
-    height: 12px;
-  }
-  .topbar__brand .brands__tab.is-active {
-    background: var(--fill-hover);
-  }
-  .topbar__brand .brands__tab.is-active::after {
-    inset: 5px auto 5px 2px;
-    width: 2px;
-    height: auto;
-  }
-  .switcher {
-    justify-self: end;
-  }
-  /* Four machines fit next to the logo with their series names alone. */
-  .switcher__model {
-    display: none;
-  }
-  .switcher__short {
-    display: block;
-    font-stretch: 66%;
-    font-size: clamp(13.5px, 4.2vw, 18px);
-  }
-  .switcher__btn {
-    min-width: clamp(38px, 11.4vw, 62px);
-    padding-inline: clamp(4px, 1.4vw, 10px);
   }
 }
 
@@ -1765,57 +1706,150 @@ button {
   }
 }
 
-@media (orientation: portrait) and (max-width: 600px), (max-height: 520px) {
-  .hud__row.is-minor {
+/* ═════════════ READING ═════════════
+
+     portrait   the stage is a window under the top bar, the text scrolls below it
+     sideways   the stage stands on the right, the text scrolls on the left
+
+   --stage-x, --stage-h   the window of the 3D stage, below the top bar
+   --stage-foot           lower edge of what can be seen of it
+   --text                 width of the text
+   --rest                 the line on which a chapter comes to rest
+
+   The text passes under the stage, Chapter 6 passes over it. Nothing lies on the machine
+   except the instrument strip, and nothing has to be opened first. */
+
+@media (orientation: portrait), (max-height: 520px), (max-width: 900px) {
+  :root {
+    --reading: 1;
+    --bar: 60px;
+    --stage-x: 0px;
+    --stage-h: calc(var(--vh-s) * 46);
+    --text: 100%;
+    --rest: calc(var(--topbar-h) + var(--stage-h));
+    --stage-foot: var(--rest);
+  }
+
+  /* ── stage ── */
+  .canvas-shell--machine {
+    inset: var(--topbar-h) 0 auto var(--stage-x);
+    height: var(--stage-h);
+    z-index: 6;
+    opacity: 1;
+    /* A tap on the stage must not reach a button that has scrolled under it. */
+    pointer-events: auto;
+    background: var(--studio);
+    box-shadow: 0 1px 0 var(--line), 0 16px 28px -10px rgba(0, 0, 0, 0.7);
+  }
+  /* A picture of the machine is there at once; the live one takes its place when it has its
+     paint (see StagePicture.tsx). Both follow one rule (measureWindow in freeArea.ts): the
+     machine fills 93 % of the width, or the height between two small gaps if it gets there
+     first. So nothing jumps when one replaces the other. */
+  .stage-picture {
+    --seen: min(var(--stage-h), var(--vh-s) * 100 - var(--topbar-h));
+    --free-h: calc(var(--seen) - 2 * min(16px, var(--stage-h) * 0.04));
+    --free-r: min(96.5%, 100% - env(safe-area-inset-right) - 4px);
+    display: block;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+  [data-painted] .stage-picture {
+    visibility: hidden;
+    transition: visibility 0s 0.8s;
+  }
+  .stage-picture img {
+    position: absolute;
+    left: calc((3.5% + var(--free-r)) / 2);
+    top: calc(var(--seen) / 2);
+    /* Width of the machine ÷ its share of the picture (STAGE in ClipRecorder.tsx) */
+    width: calc(min(var(--free-r) - 3.5%, var(--free-h) * var(--shape, 1.2)) / min(0.6975, 0.4852 * var(--shape, 1.2)));
+    max-width: none;
+    height: auto;
+    transform: translate(-50%, -50%);
+    /* Where the stage is larger than the picture, no border shows. */
+    --side: 8%;
+    --fade: 8%;
+    -webkit-mask:
+      linear-gradient(90deg, transparent, #000 var(--side), #000 calc(100% - var(--side)), transparent),
+      linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+    -webkit-mask-composite: source-in;
+    mask:
+      linear-gradient(90deg, transparent, #000 var(--side), #000 calc(100% - var(--side)), transparent),
+      linear-gradient(transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+    mask-composite: intersect;
+  }
+  .canvas-shell--machine canvas {
+    position: relative;
+    opacity: 0;
+    transition: opacity 0.6s ease-out;
+  }
+  [data-painted] .canvas-shell--machine canvas {
+    opacity: 1;
+  }
+  .canvas-shell--machine ~ .vignette {
     display: none;
   }
-  .hud--narrow .hud__rows {
-    display: flex;
-    flex-wrap: wrap;
+  .canvas-shell--machine ~ .stage-status {
+    display: block;
+    z-index: 7;
+    left: calc(var(--stage-x) + (100% - var(--stage-x)) / 2);
+    top: calc(var(--stage-foot) - 24px);
+    width: max-content;
+    max-width: 84%;
+    padding: 5px 10px;
+    border-radius: var(--radius);
+    background: var(--plate);
+    font-size: 12.5px;
   }
-  .hud--narrow .hud__row.is-accent {
-    flex-basis: 100%;
-  }
-}
-/* Small phones: the figures slide together like boom sections. */
-@media (orientation: portrait) and (max-width: 389px) {
-  .hud {
-    font-stretch: 90%;
-  }
-  .hud__row dd {
-    font-size: 13.5px;
-  }
-  .hud__row.is-accent dd {
-    font-size: 21px;
-  }
-}
-@media (max-width: 359px) {
-  .hud__rows {
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    column-gap: 14px;
-  }
-  .hud__gauge {
+  .canvas-shell--machine ~ .stage-status .stage-status__loading::before {
+    display: inline-block;
     width: 48px;
+    height: 6px;
+    margin: 0 9px 1px 0;
+    vertical-align: middle;
   }
-}
-
-@media (max-width: 900px) and (min-height: 521px) and (orientation: landscape) {
-  .hud__rows {
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    column-gap: 14px;
+  [data-painted] .canvas-shell--machine ~ .stage-status {
+    display: none;
   }
-}
-
-/* ── Portrait: bottom sheet under the machine ──────────────────────────── */
-
-@media (orientation: portrait) {
-  .vignette {
-    background: linear-gradient(180deg, rgba(10, 12, 15, 0.6) 0%, rgba(10, 12, 15, 0) 20%, rgba(10, 12, 15, 0) 55%, rgba(10, 12, 15, 0.8) 100%);
+  .markers {
+    inset: var(--topbar-h) 0 auto var(--stage-x);
+    height: var(--stage-h);
+    z-index: 7;
+  }
+  .marker__tag {
+    gap: 5px;
+    padding: 2px 9px 2px 2px;
+    font-size: 12px;
+  }
+  .marker__tag b {
+    width: 19px;
+    height: 19px;
+    font-size: 12.5px;
   }
 
-  /* The rail becomes six progress segments along the bottom edge of the top bar. */
+  /* ── top bar: the text passes under it ── */
+  .topbar {
+    gap: 12px;
+    background-color: var(--studio);
+    border-bottom-color: var(--line);
+  }
+  .saw-plate .saw {
+    height: clamp(28px, 5vw, 36px);
+  }
+  .brands__tab {
+    min-height: 40px;
+    padding: 0 11px;
+  }
+  .switcher__type {
+    display: none;
+  }
+  .switcher__btn {
+    min-height: 42px;
+    align-content: center;
+    padding: 6px 12px;
+  }
+  /* The rail becomes six progress segments along the lower edge of the top bar. */
   .rail {
     inset: calc(var(--topbar-h) - 5px) 0 auto 0;
     transform: none;
@@ -1834,7 +1868,7 @@ button {
   .rail__item::before {
     content: '';
     position: absolute;
-    inset: -9px 0 -14px;
+    inset: -2px 0 -16px;
   }
   .rail__num,
   .rail__label {
@@ -1850,161 +1884,116 @@ button {
     width: 100%;
     height: 4px;
     border-radius: 2px;
-    background: rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.2);
   }
   .rail__fill {
     transform-origin: left;
     transform: scaleX(var(--p));
   }
 
+  /* ── instrument strip: the lower edge of the stage; the gauge is its top line ── */
+  /* Its place is counted from the top: the lower edge of a phone's screen moves with the bars. */
   .hud {
-    top: calc(var(--topbar-h) + 8px);
-    bottom: auto;
-    left: 10px;
-    right: 10px;
+    --hud-h: 54px;
+    inset: calc(var(--rest) - var(--hud-h)) 0 auto var(--stage-x);
+    z-index: 8;
     width: auto;
-    max-width: 840px;
-    margin-inline: auto;
+    height: var(--hud-h);
+    padding: 9px var(--gutter) 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .hud--narrow {
+    --hud-h: 69px;
   }
   .hud:not([data-on]) {
-    transform: translateY(-10px);
+    transform: none;
   }
-  /* Chapter 1 is the machine's entrance: its figures are all in the sheet. */
+  .hud__head {
+    position: absolute;
+    inset: 0 0 auto;
+    margin: 0;
+  }
+  .hud__dot,
+  .hud__head > span:not(.hud__load),
+  .hud__load > :not(.hud__gauge) {
+    display: none;
+  }
+  .hud__load {
+    flex: 1;
+    margin: 0;
+  }
+  .hud__gauge,
+  .hud--narrow .hud__gauge {
+    flex: 1;
+    width: auto;
+    height: 3px;
+    -webkit-mask: none;
+    mask: none;
+  }
+  /* One line of readings, the most important one first. What a narrow screen has no room for
+     drops to a second line, which is not shown. */
+  .hud__rows,
+  .hud--narrow .hud__rows {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 4px 10px;
+    height: 37px;
+    overflow: hidden;
+  }
+  .hud--narrow .hud__rows {
+    height: 52px;
+  }
+  /* A reading and its label stay on one line each; narrow letters make the room. */
+  .hud__row dt {
+    font-stretch: 90%;
+    white-space: nowrap;
+    gap: 4px;
+  }
+  .hud__row em {
+    display: inline;
+  }
+  .hud--narrow .hud__row.is-accent {
+    flex-basis: 100%;
+  }
+  .hud--narrow .hud__row.is-accent dd {
+    font-size: 17px;
+  }
+  /* Chapter 1 is the machine's entrance: its figures stand in the text right below. */
   .hud[data-chapter='1'] {
     opacity: 0;
   }
 
-  .panel,
-  .panel--right {
-    top: auto;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    translate: none;
-    width: auto;
-    max-width: 860px;
-    max-height: none;
-    margin-inline: auto;
-    --pad: clamp(16px, 4.4vw, 32px);
-    border-radius: 14px 14px 0 0;
-    background: var(--plate-solid);
-    box-shadow: inset 0 1px 0 var(--line), 0 -18px 40px rgba(0, 0, 0, 0.35);
-  }
-  .panel__scroll {
-    display: flex;
-    flex-direction: column;
-    max-height: calc(var(--vh-s) * 35);
-    padding-top: 16px;
-    /* Closed: not a scroller, so a swipe that starts here still moves the story. */
-    overflow: hidden;
-    transition: max-height 0.35s var(--ease);
-  }
-  .panel.is-open .panel__scroll {
-    max-height: calc(var(--vh-s) * 74);
-    overflow-y: auto;
-  }
-  .panel__scroll > * {
-    flex: none;
-  }
-  /* Load chart and dipper switches sit above the figures here. */
-  .stats {
-    order: 1;
-    margin-top: 14px;
-  }
-  .panel[data-chapter='1'] .stats {
-    margin-top: 0;
-  }
-  .panel__scroll::after {
-    flex: none;
-    order: 2;
-    height: 24px;
-    margin-top: -25px;
-  }
-  .extra {
-    margin-top: 0;
-  }
-  .panel__more {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    width: 100%;
-    min-height: 46px;
-    padding: 0 16px env(safe-area-inset-bottom);
-    border-top: 1px solid var(--line);
-    font-size: 14px;
-    font-weight: 700;
-    color: var(--ink);
-  }
-  .panel__more svg {
-    width: 16px;
-    height: 16px;
-    color: var(--orange-lit);
-    transition: rotate 0.35s var(--ease);
-  }
-  .panel.is-open .panel__more svg {
-    rotate: 180deg;
-  }
-  .kicker {
-    margin-bottom: 9px;
-  }
-  .panel__title {
-    margin-bottom: 8px;
-    font-size: clamp(30px, 9.2vw, 58px);
-  }
-  .panel__lead {
-    font-size: var(--text-md);
-  }
-  .panel__body {
-    margin-bottom: 12px;
-    font-size: clamp(14px, 1.9vw, 17px);
-    line-height: 1.45;
-  }
-  .stats__row {
-    grid-template-columns: clamp(96px, 27vw, 150px) minmax(0, 1fr);
-    padding: 8px 0;
-  }
-  .panel[data-chapter='1'] .stats__row:nth-child(-n + 2) {
-    padding: 11px 0 12px;
-  }
-  .seg__btn {
-    min-height: 40px;
-  }
-  .scene-tabs {
-    flex: none;
-    margin-bottom: 11px;
-  }
-  .scene-tabs button {
-    min-height: 38px;
-  }
-
-  /* ── intro: lettering, then the machine in clear view, then the choices ── */
+  /* ── landing screen ── */
   .intro {
-    grid-template-rows: auto 1fr auto;
-    gap: 0;
-    padding: calc(var(--topbar-h) + clamp(16px, 3.4vh, 48px)) var(--gutter) calc(clamp(14px, 2.4vh, 32px) + env(safe-area-inset-bottom));
+    z-index: 1;
+    display: block;
+    width: var(--text);
+    min-height: 0;
+    padding: calc(var(--rest) + 20px) var(--gutter) 36px;
   }
   .intro__title-main {
     max-width: none;
-    font-size: clamp(32px, min(12.5vw, 9.4vh), 150px); /* two lines, also on phones */
+    font-size: clamp(34px, 10.4vw, 104px);
   }
   .intro__title-alt {
     margin-top: 0.42em;
-    font-size: clamp(19px, min(6vw, 4vh), 56px);
+    font-size: clamp(19px, 5.2vw, 50px);
   }
   .intro__lede {
-    font-size: clamp(14px, 2.1vw, 20px);
     margin-top: 10px;
+    font-size: clamp(15px, 2.2vw, 20px);
   }
   .intro__proof {
-    font-size: clamp(12.5px, 1.7vw, 16px);
-    margin-top: 4px;
+    margin-top: 6px;
+    font-size: clamp(13px, 1.8vw, 16px);
     max-width: 60ch;
   }
   .cards {
-    grid-row: 3;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
+    margin-top: 18px;
   }
   .card__brand {
     display: none;
@@ -2025,105 +2014,153 @@ button {
     opacity: 0;
   }
 
-  .stage-status {
-    left: 50%;
-    top: 58%;
+  /* ── chapters: ordinary text ── */
+  .chapter,
+  .chapter[data-chapter='2'] {
+    position: relative;
+    z-index: 1;
+    width: var(--text);
+    height: auto;
+    pointer-events: auto;
   }
-}
+  .chapter__start {
+    top: calc(-1 * var(--rest));
+  }
+  .panel,
+  .panel--right {
+    position: static;
+    translate: none;
+    /* The scripts fade the panels beside the machine; here all of them are simply there. */
+    opacity: 1 !important;
+    visibility: visible !important;
+    transform: none !important;
+    pointer-events: auto !important;
+    width: auto;
+    max-width: 760px;
+    /* A chapter is at least a little longer than the text area, so the machine has time to move. */
+    min-height: calc((var(--vh-s) * 100 - var(--rest)) * 1.25);
+    max-height: none;
+    margin-inline: auto;
+    --pad: var(--gutter);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    will-change: auto;
+  }
+  .panel:not([data-laid]) {
+    content-visibility: auto;
+    contain-intrinsic-height: auto 760px;
+  }
 
-/* Phones in portrait: two by two, name and figure only */
-@media (orientation: portrait) and (max-width: 600px) {
-  .card {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 11px 13px 10px;
+  .panel__scroll {
+    display: flex;
+    flex-direction: column;
+    padding: 22px var(--pad) 38px;
+    overflow: visible;
   }
-  .card:nth-child(n + 3)::after {
-    inset: 0 13px auto;
-  }
-  .card__arrow,
-  .card__kind {
-    display: none;
-  }
-  .card__name {
-    font-size: clamp(15px, 4.4vw, 19px);
-  }
-  .card__figure {
-    margin-top: 5px;
-    font-size: clamp(25px, 7.6vw, 34px);
-  }
-  .card__figure small {
-    margin-top: 3px;
-    font-size: 11.5px;
-  }
-  .card__meta {
-    margin-top: 3px;
-    font-size: clamp(11.5px, 3.2vw, 13px);
-    white-space: nowrap;
-  }
-}
-
-/* Small phones: leave the machine some room */
-@media (orientation: portrait) and (max-height: 700px) {
-  .intro__proof,
-  .card__meta {
-    display: none;
-  }
-  .panel[data-chapter='1']:not(.is-open) .panel__body {
-    display: none;
-  }
-  /* Closed sheet: the switches matter more than the end of the paragraph. */
-  .panel--has-extra:not(.is-open) .panel__body {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
-  }
-}
-/* Cover screens of folding phones */
-@media (max-width: 319px) {
-  .hud__gauge {
-    display: none;
-  }
-  .scene-tabs button {
-    padding-inline: 2px;
-    font-size: 11.5px;
-  }
-}
-
-/* Little height: shorter leader lines */
-@media (orientation: portrait) and (max-height: 700px), (max-height: 520px) {
-  .marker::after {
-    height: calc(var(--lead, 44px) * 0.62);
-  }
-  .marker__tag {
-    bottom: calc(var(--lead, 44px) * 0.62 + 2px);
-  }
-  .marker--below .marker__tag {
-    top: calc(var(--lead, 44px) * 0.62 + 2px);
-  }
-}
-@media (orientation: portrait) and (max-height: 600px) {
-  .intro__lede {
-    display: none;
-  }
-}
-@media (orientation: portrait) and (max-width: 420px) {
-  .kicker {
-    flex-wrap: nowrap;
-    font-size: clamp(11.5px, 3.3vw, 13px);
-  }
-  .kicker__no {
+  .panel__scroll > * {
     flex: none;
   }
-  .kicker__text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .panel__scroll::after {
+    content: none;
   }
+  .panel__scroll > :last-child {
+    padding-bottom: 0;
+  }
+  .chapter + .chapter .panel,
+  .panel + .panel {
+    border-top: 1px solid var(--line);
+  }
+  /* Load chart and dipper switches sit above the figures here. */
+  .stats {
+    order: 1;
+  }
+  .kicker {
+    margin-bottom: 11px;
+  }
+  .panel__title {
+    margin-bottom: 10px;
+    font-size: clamp(32px, 8.8vw, 58px);
+  }
+  .panel__lead {
+    font-size: clamp(16px, 2.4vw, 20px);
+  }
+  .panel__body {
+    margin-bottom: 16px;
+    font-size: clamp(15.5px, 2.1vw, 18px);
+    line-height: 1.5;
+  }
+  .stats__row {
+    grid-template-columns: clamp(104px, 30%, 190px) minmax(0, 1fr);
+    padding: 10px 0;
+    font-size: clamp(14px, 2vw, 16px);
+  }
+  .panel[data-chapter='1'] .stats__row:nth-child(-n + 2) {
+    padding: 13px 0 14px;
+  }
+  .panel[data-chapter='1'] .stats__row:nth-child(-n + 2) dd {
+    font-size: clamp(32px, 6vw, 46px);
+  }
+  .extra {
+    margin: 0 0 18px;
+    gap: 12px;
+  }
+  .extra__note,
+  .seg-group__label {
+    font-size: 14px;
+  }
+  .extra__fine {
+    font-size: 12.5px;
+  }
+  .steps {
+    font-size: 14.5px;
+    gap: 10px 20px;
+  }
+  .chart {
+    font-size: 14px;
+  }
+  .chart :is(th, td) {
+    padding-block: 6px;
+  }
+
+  /* ── switches, large enough for a thumb ── */
+  .seg__btn {
+    min-height: 42px;
+    font-size: 14px;
+  }
+  .toggle {
+    min-height: 50px;
+    font-size: 15px;
+  }
+  .changes {
+    font-size: 14px;
+  }
+  .changes summary {
+    min-height: 46px;
+  }
+  .scene-tabs {
+    margin-bottom: 14px;
+  }
+  .scene-tabs button {
+    min-height: 42px;
+    font-size: 14px;
+  }
+
 }
 
-/* Tablets and kiosks in portrait: figures in two columns */
-@media (orientation: portrait) and (min-width: 600px) {
+/* ── Portrait tablets: a wider column of text ──────────────────────────── */
+
+@media (orientation: portrait) and (min-width: 561px) {
+  :root {
+    --stage-h: clamp(calc(var(--vh-s) * 44), 66vw, calc(var(--vh-s) * 54));
+  }
+  .hud {
+    --hud-h: 70px;
+    padding-top: 12px;
+  }
+  .hud--narrow {
+    --hud-h: 86px;
+  }
   .hud__row dt {
     font-size: 13px;
   }
@@ -2131,40 +2168,266 @@ button {
     font-size: 17px;
   }
   .hud__row.is-accent dd {
-    font-size: 32px;
+    font-size: 30px;
   }
-  .panel:not([data-chapter='1']) .stats {
-    grid-template-columns: 1fr 1fr;
-    column-gap: 32px;
+  .hud--narrow .hud__row.is-accent dd {
+    font-size: 22px;
   }
-  .stats__row {
-    font-size: var(--text-md);
+  .hud__rows {
+    height: 47px;
+  }
+  .hud--narrow .hud__rows {
+    height: 63px;
+  }
+  .marker__tag {
+    padding: 3px 11px 3px 3px;
+    font-size: 14px;
+  }
+  .marker__tag b {
+    width: 22px;
+    height: 22px;
+    font-size: 14px;
+  }
+  .panel__scroll {
+    padding-block: 30px 56px;
   }
   .steps {
     grid-template-columns: 1fr 1fr;
+    font-size: 15.5px;
+  }
+  .chart {
+    font-size: 15px;
   }
 }
 
-/* ── Phones on their side ──────────────────────────────────────────────── */
-
-@media (max-height: 520px) and (orientation: landscape) {
+/* Unfolded phones are nearly square: a lower stage, so that the text keeps its half. */
+@media (orientation: portrait) and (min-aspect-ratio: 5/6) {
   :root {
-    --bar: 46px;
+    --stage-h: calc(var(--vh-s) * 42);
+  }
+  .stage-picture img {
+    --side: 30%;
+  }
+}
+
+/* ── Phones in portrait ────────────────────────────────────────────────── */
+
+/* Two lines in the top bar: company, brands and price question; below them the four machines.
+   Folding phones and small tablets need them too. */
+@media (orientation: portrait) and (max-width: 720px) {
+  :root {
+    --bar: 52px;
+    --tabs: 42px;
+    --topbar-h: calc(var(--bar) + var(--tabs) + env(safe-area-inset-top));
+  }
+  .home,
+  .topbar--home {
+    --topbar-h: calc(var(--bar) + env(safe-area-inset-top));
+  }
+  .topbar {
+    grid-template-columns: 1fr auto;
+    grid-template-rows: var(--bar) var(--tabs);
+    gap: 0 10px;
+    padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+  }
+  .topbar--home {
+    grid-template-columns: auto 1fr auto;
+    grid-template-rows: var(--bar);
+    gap: 8px;
+  }
+  .topbar__brand {
+    gap: 9px;
+  }
+  .topbar__chapter {
+    display: none; /* the progress segments and the text both name the chapter */
+  }
+  .topbar__meta {
+    grid-area: 1 / 2;
+  }
+  .ask__short {
+    display: inline;
+  }
+  .switcher {
+    grid-area: 2 / 1 / 3 / -1;
+    justify-self: stretch;
+    align-self: stretch;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding-bottom: 9px;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .switcher__btn {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    padding: 0 2px;
+    background: var(--fill);
+    color: var(--ink);
+  }
+  /* The place to tap is higher than the plate. */
+  .switcher__btn::after {
+    content: '';
+    position: absolute;
+    inset: -6px 0 -5px;
+  }
+  .switcher__btn.is-active {
+    background: var(--orange);
+  }
+  .switcher__model {
+    font-stretch: 68%;
+    font-size: clamp(13.5px, 4.1vw, 17px);
+  }
+}
+@media (orientation: portrait) and (max-width: 560px) {
+  :root {
+    --stage-h: calc(var(--vh-s) * 43);
+  }
+  .panel[data-chapter='1'] .stats__row:nth-child(-n + 2) dd {
+    font-size: clamp(25px, 8.4vw, 34px);
+  }
+  .card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px 14px 11px;
+  }
+  .card:nth-child(n + 3)::after {
+    inset: 0 14px auto;
+  }
+  .card__arrow,
+  .card__kind {
+    display: none;
+  }
+  .card__name {
+    font-size: clamp(15.5px, 4.5vw, 19px);
+  }
+  .card__figure {
+    margin-top: 6px;
+    font-size: clamp(27px, 8vw, 36px);
+  }
+  .card__figure small {
+    margin-top: 4px;
+    font-size: 12px;
+  }
+  .card__meta {
+    margin-top: 4px;
+    font-size: clamp(12px, 3.3vw, 13.5px);
+    white-space: nowrap;
+  }
+  .kicker {
+    flex-wrap: nowrap;
+    font-size: clamp(12px, 3.4vw, 13.5px);
+  }
+  .kicker__no {
+    flex: none;
+  }
+  .hud__row.is-minor {
+    display: none;
+  }
+}
+/* Small phones: short names, and figures that slide together like boom sections */
+@media (orientation: portrait) and (max-width: 374px) {
+  .chart--class {
+    font-size: 12px;
+    font-stretch: 84%;
+  }
+  .chart--class :is(th, td) {
+    padding-right: 4px;
+  }
+  .chart--class :is(th, td):first-child {
+    width: 22%;
+  }
+  .stats__row {
+    gap: 10px;
+  }
+  .hud {
+    font-stretch: 88%;
+  }
+  .hud__row dd {
+    font-size: 13px;
+  }
+  .hud__row.is-accent dd {
+    font-size: 20px;
+  }
+  .hud__rows {
+    column-gap: 8px;
+  }
+  .card__meta {
+    white-space: normal;
+    text-wrap: balance;
+  }
+}
+@media (orientation: portrait) and (max-width: 344px) {
+  .ask__short {
+    display: none;
+  }
+  .switcher__model {
+    display: none;
+  }
+  .switcher__short {
+    display: block;
+    font-size: clamp(12.5px, 4.5vw, 14px);
+  }
+  .card__name {
+    white-space: normal;
+  }
+  .brands__tab {
+    padding-inline: 8px;
+  }
+  .scene-tabs button {
+    padding-inline: 2px;
+    font-size: 13px;
+  }
+}
+/* Cover screens of folding phones */
+@media (orientation: portrait) and (max-width: 310px) {
+  .saw-plate {
+    padding-inline: 5px;
   }
   .saw-plate .saw {
     height: 25px;
   }
-  .brands__tab {
-    min-height: 32px;
+  .topbar__brand {
+    gap: 6px;
   }
   .ask {
-    min-height: 32px;
+    padding: 0 8px;
   }
-  .rail {
-    display: none;
+  .brands__tab {
+    padding-inline: 5px;
+  }
+  .brands__tab .logo {
+    height: 12px;
+  }
+  .brands__tab .logo--ace {
+    height: 15px;
+  }
+}
+
+/* ── Sideways: phones on their side, and narrow windows ────────────────── */
+
+@media (orientation: landscape) and (max-height: 520px), (orientation: landscape) and (max-width: 900px) {
+  :root {
+    --bar: 48px;
+    --stage-x: 46%;
+    --stage-h: calc(var(--vh-l) * 100 - var(--topbar-h));
+    --text: 46%;
+    --rest: var(--topbar-h);
+    --stage-foot: calc(var(--vh-s) * 100);
+  }
+  .canvas-shell--machine {
+    box-shadow: -1px 0 0 var(--line);
+  }
+  .saw-plate .saw {
+    height: 26px;
+  }
+  .brands__tab,
+  .ask {
+    min-height: 36px;
   }
   .switcher__btn {
-    min-height: 34px;
+    min-height: 36px;
     padding-block: 4px;
   }
   .switcher__model {
@@ -2173,106 +2436,72 @@ button {
   .topbar__chapter {
     font-size: 19px;
   }
-
-  .panel {
-    top: calc(var(--topbar-h) + 2px);
-    bottom: max(8px, env(safe-area-inset-bottom));
-    translate: none;
-    width: min(360px, 42%);
-    max-height: none;
-    --pad: 14px;
+  .hud {
+    inset: auto 0 0 var(--stage-x);
+    height: auto;
+    padding: 8px max(14px, env(safe-area-inset-right)) max(7px, env(safe-area-inset-bottom)) 14px;
   }
+  .intro,
   .panel__scroll {
-    max-height: 100%;
-    padding-top: 12px;
+    padding-right: 20px;
   }
-  .kicker {
-    margin-bottom: 7px;
-    font-size: var(--text-xs);
-  }
-  .panel__title {
-    margin-bottom: 6px;
-    font-size: 27px;
-  }
-  .panel__lead {
-    margin-bottom: 6px;
-    font-size: 14px;
-  }
-  .panel__body {
-    margin-bottom: 9px;
-    font-size: 13px;
-    line-height: 1.4;
-  }
-  .stats__row {
-    grid-template-columns: 92px minmax(0, 1fr);
-    gap: 10px;
-    padding: 5px 0;
-    font-size: 12.5px;
-  }
-  .panel[data-chapter='1'] .stats__row:nth-child(-n + 2) dd {
-    font-size: 25px;
-  }
-
-  .chart--class {
-    font-size: 11.5px;
-  }
-  .hud,
-  .hud--narrow {
-    right: var(--gutter);
-    bottom: max(8px, env(safe-area-inset-bottom));
-    width: min(400px, calc(100% - min(360px, 42%) - var(--gutter) * 2 - 14px));
-    padding: 7px 10px 8px;
-  }
-  .hud__row.is-accent dd {
-    font-size: 21px;
-  }
-  .hud__row dd {
-    font-size: 13px;
-  }
-  .hud[data-chapter='1'],
-  .hud__load {
-    display: none;
-  }
-
   .intro {
-    gap: 8px;
-    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    padding-top: calc(var(--rest) + 16px);
   }
   .intro__title-main {
-    font-size: clamp(34px, min(7.4vw, 16vh), 64px);
+    font-size: clamp(30px, 4.6vw, 52px);
   }
   .intro__title-alt {
-    font-size: clamp(15px, 2.6vw, 22px);
+    font-size: clamp(17px, 2.4vw, 26px);
   }
-  .intro__lede {
-    max-width: 38ch;
-    margin-top: 6px;
-    font-size: 13px;
+  .panel__title {
+    font-size: clamp(27px, 3.6vw, 38px);
   }
-  /* Name and figure are enough here: the machine needs the height. */
-  .intro__proof,
-  .card__brand,
-  .card__kind,
-  .card__arrow,
-  .card__meta,
-  .card__figure small {
-    display: none;
+  .panel__scroll {
+    padding-block: 16px 32px;
   }
-  .cards {
-    width: 100%;
-  }
-  .card {
-    padding: 8px 14px 8px;
-  }
-  .card + .card::before {
-    inset-block: 8px;
-  }
-  .card__name {
+  .panel__body {
     font-size: 15px;
   }
+  .panel[data-chapter='1'] .stats__row:nth-child(-n + 2) dd {
+    font-size: clamp(27px, 3.6vw, 34px);
+  }
+  .kicker__text {
+    display: none; /* the column is narrow and the title says the same */
+  }
+  .card {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 11px 14px 10px;
+  }
+  .card__arrow,
+  .card__kind,
+  .card__meta {
+    display: none;
+  }
+  .card__name {
+    font-size: 16px;
+  }
   .card__figure {
-    margin-top: 3px;
-    font-size: 24px;
+    margin-top: 5px;
+    font-size: 27px;
+  }
+  .chart--class {
+    font-size: 12.5px;
+  }
+}
+/* A narrow window on a larger screen: the stage is taller than the picture. */
+@media (orientation: landscape) and (max-width: 900px) and (min-height: 521px) {
+  .stage-picture img {
+    --fade: 24%;
+  }
+}
+@media (orientation: landscape) and (max-width: 740px) {
+  .topbar__chapter,
+  .hud__row.is-minor {
+    display: none;
+  }
+  .card__name {
+    white-space: normal;
   }
 }
 

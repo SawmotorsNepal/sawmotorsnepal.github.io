@@ -43,7 +43,9 @@ export function LoopPicture({ name, width, height, className = '', first = false
       else el.pause();
     });
     const load = () => {
-      el.src = clip;
+      // Phones get the smaller film where there is one.
+      const small = loop(`${name}-small`);
+      el.src = small && matchMedia('(max-width: 640px)').matches ? small : clip;
       view.observe(el);
     };
     const near = new IntersectionObserver(
@@ -67,7 +69,7 @@ export function LoopPicture({ name, width, height, className = '', first = false
       window.removeEventListener('touchend', start);
       el.removeEventListener('playing', onPlaying);
     };
-  }, [clip, reduced, first]);
+  }, [name, clip, reduced, first]);
 
   if (!picture) return null;
   return (

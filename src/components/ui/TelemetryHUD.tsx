@@ -6,6 +6,7 @@ import { DIG_PHASES } from '../canvas/machines/backhoe/backhoeChoreography';
 import { COMPACT_PHASES } from '../canvas/machines/compactor/compactorChoreography';
 import { HITCH_PHASES } from '../canvas/machines/tractor/tractorChoreography';
 import { hasAts, type EngineScene } from '../../data/engineScenes';
+import { layout } from '../../lib/layout';
 import { grouped } from '../../lib/text';
 import { setText, useTicker } from './useTicker';
 
@@ -140,7 +141,7 @@ function tractorRows(m: TractorModel, drive: DriveType, chapter: ChapterIndex): 
         { label: 'Linkage', value: (t) => (t.hitchPhase >= 0 ? HITCH_PHASES[t.hitchPhase].label : 'Coupled'), accent: true },
         { label: 'Lift height', value: (t) => pct(t.hitchPct), sim: ENGINE_NOTE },
         { label: 'Lift capacity', value: stat(lift ?? '—') },
-        { label: 'PTO', value: (t) => (t.ptoOn ? `${m.pto.rpm} rpm` : 'Off') },
+        { label: 'PTO', value: (t) => (t.ptoOn ? `${m.pto.rpm} rpm` : HITCH_PHASES[t.hitchPhase]?.label === 'PTO work' ? 'Starting' : 'Off') },
       ];
     case 4: {
       const { withBrakes, withoutBrakes } = F.turningMm;
@@ -308,8 +309,9 @@ export function TelemetryHUD() {
     for (let i = 0; i < rows.length; i++) setText(values.current[i], rows[i].value(t));
     const el = root.current;
     if (el) {
-      // Gone before Chapter 6's white sheet rises underneath it.
-      const visible = transient.cf >= -0.02 && transient.cf < 4.7;
+      // Beside the machine it is gone before Chapter 6's white sheet rises underneath it. In
+      // the reading layout the sheet passes over it.
+      const visible = transient.cf >= -0.02 && (layout.reading || transient.cf < 4.7);
       if (visible !== (el.dataset.on !== undefined)) el.toggleAttribute('data-on', visible);
     }
     if (bar.current) {

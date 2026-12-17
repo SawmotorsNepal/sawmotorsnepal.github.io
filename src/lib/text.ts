@@ -1,6 +1,9 @@
 /**
  * Line breaks and signs for text on screen. The data files keep plain text; this runs once,
  * where a text is shown, so a figure never leaves its unit on the next line.
+ *
+ * No look-behind in these patterns: Safari before 16.4 cannot read it, and one such pattern
+ * keeps the whole script from starting there.
  */
 const NB = '\u00a0'; // no-break space
 const JOIN = '\u2060'; // word joiner: no line break here
@@ -18,8 +21,8 @@ export const tidy = (text: string): string =>
     // Dots and slashes stay at the end of a line, never at the start of the next one.
     .replace(/ ([·/]) /g, `${NB}$1 `)
     // "5-spool", "6-in-1", "P-codes", "FC-15": short compounds stay whole.
-    .replace(/(?<![\w-])(\w{1,3})-(?=\w)/g, `$1-${JOIN}`)
-    .replace(/(?<=\d-\u2060in)-(?=\d)/g, `-${JOIN}`);
+    .replace(/(^|[^\w-])(\w{1,3})-(?=\w)/g, `$1$2-${JOIN}`)
+    .replace(/(\d-\u2060in)-(?=\d)/g, `$1-${JOIN}`);
 
 /** A list on one line: "Fuel level · Air pressure · Oil pressure". */
 export const dotted = (items: readonly string[]): string => tidy(items.join(' · '));

@@ -4,10 +4,11 @@ import { ScrollController } from './components/scroll/ScrollController';
 import { TopBar } from './components/ui/TopBar';
 import { ChapterRail } from './components/ui/ChapterRail';
 import { IntroHero } from './components/ui/IntroHero';
-import { ChapterOverlay } from './components/ui/ChapterOverlay';
+import { ChapterPanels } from './components/ui/ChapterPanels';
 import { EngineMarkers } from './components/ui/EngineMarkers';
+import { StagePicture } from './components/ui/StagePicture';
 import { TelemetryHUD } from './components/ui/TelemetryHUD';
-import { ChapterSections } from './components/ui/ChapterSections';
+import { ChapterSix } from './components/ui/ChapterSix';
 import { whenIdle } from './lib/idle';
 import { listenToHistory } from './lib/navigate';
 import { useExperienceStore } from './store/useExperienceStore';
@@ -48,7 +49,7 @@ function replayEarlyClick() {
 }
 
 /** The specs, charts and comparison stay usable if WebGL is missing or fails. */
-class StageBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+class StageBoundary extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -58,6 +59,7 @@ class StageBoundary extends Component<{ children: ReactNode }, { failed: boolean
   componentDidCatch(error: unknown) {
     document.documentElement.dataset.stage = 'unsupported';
     console.error('3D stage unavailable:', error);
+    this.props.onFail();
   }
 
   render() {
@@ -68,6 +70,7 @@ class StageBoundary extends Component<{ children: ReactNode }, { failed: boolean
 export default function App() {
   // The page arrives as finished HTML (see vite.prerender.ts); the stage joins it afterwards.
   const [live, setLive] = useState(false);
+  const [flat, setFlat] = useState(false);
   const page = useExperienceStore((s) => s.page);
   useEffect(() => {
     setLive(true);
@@ -79,9 +82,10 @@ export default function App() {
   return (
     <>
       {/* Fixed WebGL stage (pointer-events: none). It stays when the page around it changes. */}
-      <div className="canvas-shell" aria-hidden="true">
+      <div className={`canvas-shell canvas-shell--${page}`} aria-hidden="true">
+        {page === 'machine' && <StagePicture always={flat} />}
         {live && (
-          <StageBoundary>
+          <StageBoundary onFail={() => setFlat(true)}>
             <Suspense fallback={null}>
               <Experience />
             </Suspense>
@@ -91,7 +95,7 @@ export default function App() {
       <div className="vignette" aria-hidden="true" />
       <p className="stage-status" role="status">
         <span className="stage-status__loading">Preparing 3D machine</span>
-        <span className="stage-status__unsupported">3D view needs WebGL 2. All specifications are available below.</span>
+        <span className="stage-status__unsupported">3D view not available on this device</span>
       </p>
       {page === 'home' ? <HomePage /> : <MachinePage />}
     </>
@@ -106,17 +110,16 @@ function MachinePage() {
       {/* Fixed chrome */}
       <TopBar />
       <ChapterRail />
-      {/* Each boundary hydrates on its own, in small steps. */}
-      <Suspense>
-        <ChapterOverlay />
-      </Suspense>
       <TelemetryHUD />
 
-      {/* Scrolling document: intro → 6 chapters */}
-      <main className="scroller">
+      {/* Scrolling document: intro → 6 chapters. Each boundary hydrates on its own, in small steps. */}
+      <main className="scroller scroller--machine">
         <IntroHero />
         <Suspense>
-          <ChapterSections />
+          <ChapterPanels />
+        </Suspense>
+        <Suspense>
+          <ChapterSix />
         </Suspense>
       </main>
 

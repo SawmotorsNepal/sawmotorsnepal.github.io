@@ -9,8 +9,18 @@
 
 .chapter-six {
   position: relative;
+  z-index: 5;
   min-height: calc(var(--vh-l) * 160);
   padding-top: calc(var(--vh-l) * 30);
+}
+/* Reading layout (see global.css): it follows the text directly and passes over the stage. */
+@media (orientation: portrait), (max-height: 520px), (max-width: 900px) {
+  .chapter-six {
+    z-index: 16;
+    min-height: 0;
+    padding-top: 0;
+    scroll-margin-top: var(--topbar-h);
+  }
 }
 .band {
   padding-inline: var(--gutter);
@@ -23,10 +33,11 @@
 }
 
 /* Until its idle-time layout (lib/idle.ts) the browser skips this content off screen and
-   reserves about its height. */
+   reserves about its height. Only its height: `contain-intrinsic-size` would reserve the same
+   number as a width, and a phone then lays the whole page out 3600 px wide. */
 :is(.compare, .map, .footer):not([data-laid]) {
   content-visibility: auto;
-  contain-intrinsic-size: auto 3600px;
+  contain-intrinsic-height: auto 3600px;
 }
 .map:not([data-laid]) {
   contain-intrinsic-height: auto 780px;
@@ -169,6 +180,11 @@
 .compare__cta:hover {
   text-decoration-thickness: 2px;
 }
+@media (pointer: coarse) {
+  .compare__cta {
+    padding-block: 8px;
+  }
+}
 .compare__table thead th.is-active :is(.compare__title, .compare__model, .compare__cta) {
   color: var(--charcoal);
 }
@@ -244,69 +260,24 @@
   }
 }
 
-/* Phones: each specification becomes a heading with one line per machine, so the
-   values still sit next to each other and nothing scrolls sideways. Machines without a
-   published figure are left out instead of showing a dash. */
+/* Phones: no sideways scrolling, and groups that fold. One machine is a plain list of figures,
+   two or three stand in columns under their names, more are listed line by line. */
+.compare__fold {
+  display: none;
+}
 @media (max-width: 760px) {
-  .compare__table td.is-none,
-  .sheet__dash {
-    display: none;
-  }
   .compare__table,
   .compare__table tbody {
     display: block;
   }
-  .compare__table thead {
-    display: block;
-    position: sticky;
-    top: var(--topbar-h);
-    z-index: 2;
-  }
-  .compare__table thead tr {
-    display: grid;
-    grid-template-columns: repeat(var(--columns, 4), minmax(0, 1fr));
-    border-bottom: 2px solid var(--ink);
-    background: var(--ground);
-  }
-  .compare__corner,
-  .compare__title {
-    display: none;
-  }
-  .compare__table thead th,
-  .compare__table thead th:not(:first-child),
-  .compare__table :is(th, td):first-child {
-    position: static;
-    width: auto;
-  }
-  .compare__table thead th:not(:first-child) {
-    padding: 10px 8px 8px;
-    border-bottom: 0;
-  }
-  .compare__model {
-    display: none;
-  }
-  .compare__short {
-    display: block;
-    font-size: clamp(20px, 6.2vw, 30px);
-    white-space: nowrap;
-  }
-  /* More than five names do not fit side by side; the list of tractors above picks them. */
-  .compare--ace:is([data-columns='6'], [data-columns='7'], [data-columns='8'], [data-columns='9'], [data-columns='10']) thead {
-    display: none;
-  }
-  .compare__cta span {
-    display: none;
-  }
-  .compare__cta {
-    min-height: 32px;
-    font-size: 12.5px;
-    text-align: left;
-  }
-
   .compare__table tbody tr {
     display: block;
-    padding: 11px 0 12px;
+    padding: 12px 0 13px;
     border-bottom: 1px solid var(--line-soft);
+  }
+  .compare__table tbody tr[data-folded],
+  .compare__group small[data-folded] {
+    display: none;
   }
   .compare__table tbody :is(th, td) {
     display: block;
@@ -315,17 +286,66 @@
   }
   .compare__table tbody tr:not(.compare__group) th {
     margin-bottom: 5px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .compare__table tbody td {
     font-size: 15px;
-    font-weight: 700;
-    color: var(--ink);
+  }
+
+  /* ── groups ── */
+  .compare__table tbody tr.compare__group {
+    padding: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .compare__table .compare__group th {
+    padding: 0;
+  }
+  .compare__heading {
+    display: none;
+  }
+  .compare__fold {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 56px;
+    padding: 4px 4px 2px 0;
+    font-size: 25px;
+    text-align: left;
+  }
+  .compare__fold::after {
+    content: '';
+    width: 10px;
+    height: 10px;
+    margin-right: 4px;
+    border: solid currentColor;
+    border-width: 0 2.5px 2.5px 0;
+    transform: translateY(-3px) rotate(45deg);
+    transition: transform 0.25s var(--ease);
+  }
+  .compare__fold[aria-expanded='true']::after {
+    transform: translateY(3px) rotate(225deg);
+  }
+  .compare__group small {
+    margin: -4px 0 12px;
+  }
+
+  /* ── four machines and more: one line each, its name in front ── */
+  .compare__table thead {
+    display: none;
+  }
+  .compare__table td.is-none,
+  .sheet--forma .sheet__dash {
+    display: none;
   }
   .compare__table tbody td {
     display: grid;
-    grid-template-columns: 52px minmax(0, 1fr);
+    grid-template-columns: 54px minmax(0, 1fr);
     gap: 10px;
     padding: 4px 8px;
     border-radius: var(--radius-sm);
-    font-size: 14.5px;
   }
   .compare__table tbody td::before {
     content: attr(data-model);
@@ -336,12 +356,77 @@
     color: var(--accent-text);
     font-weight: 700;
   }
-  .compare__table tbody tr.compare__group {
-    padding: 26px 0 0;
-    border-bottom: 1px solid var(--line);
+
+  /* ── two or three machines: columns under their names, which follow the reader ── */
+  .compare--ace:is([data-columns='2'], [data-columns='3']) .compare__table thead {
+    display: block;
+    position: sticky;
+    top: var(--topbar-h);
+    z-index: 2;
   }
-  .compare__table .compare__group th {
-    padding: 0 0 7px;
+  .compare--ace:is([data-columns='2'], [data-columns='3']) :is(thead tr, tbody tr:not(.compare__group, [data-folded])) {
+    display: grid;
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    column-gap: 6px;
+  }
+  .compare--ace:is([data-columns='2'], [data-columns='3']) thead tr {
+    border-bottom: 2px solid var(--ink);
+    background: var(--ground);
+  }
+  .compare__table thead .compare__corner,
+  .compare__title,
+  .compare__table .compare__model,
+  .compare__cta span {
+    display: none;
+  }
+  .compare__table thead th:not(:first-child) {
+    position: static;
+    width: auto;
+    padding: 9px 8px 6px;
+    border-bottom: 0;
+  }
+  .compare__short {
+    display: block;
+    font-size: clamp(21px, 6.2vw, 30px);
+    white-space: nowrap;
+  }
+  .compare__cta {
+    min-height: 30px;
+    font-size: 13px;
+    text-align: left;
+  }
+  .compare--ace:is([data-columns='2'], [data-columns='3']) tbody th {
+    grid-column: 1 / -1;
+    padding-left: 8px;
+  }
+  .compare--ace:is([data-columns='2'], [data-columns='3']) tbody td {
+    display: block;
+    padding: 5px 8px;
+    font-size: 14px;
+    line-height: 1.35;
+  }
+  .compare--ace:is([data-columns='2'], [data-columns='3']) tbody td::before {
+    content: none;
+  }
+
+  /* ── one machine: label and figure side by side ── */
+  .compare--ace[data-columns='1'] tbody tr:not(.compare__group, [data-folded]) {
+    display: grid;
+    grid-template-columns: 40% minmax(0, 1fr);
+    gap: 12px;
+    padding: 10px 0;
+  }
+  .compare--ace[data-columns='1'] tbody tr:not(.compare__group) th {
+    margin: 0;
+    font-weight: 500;
+  }
+  .compare--ace[data-columns='1'] tbody td {
+    display: block;
+    padding: 0;
+    background: none;
+  }
+  .compare--ace[data-columns='1'] tbody td::before {
+    content: none;
   }
 }
 
@@ -349,6 +434,7 @@
 
 .range {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* as wide as the page, whatever stands inside */
   gap: 18px;
 }
 .range__filters {
@@ -743,12 +829,12 @@
 }
 .footer__next {
   display: grid;
-  gap: 8px;
 }
 .footer__next a {
   display: inline-flex;
   align-items: center;
   gap: 9px;
+  padding: 6px 0;
   color: var(--ink);
   font-size: var(--text-lg);
   font-weight: 700;

@@ -29,7 +29,9 @@ const attribute = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;'
  *    with its own title, description and link preview;
  *  - the style sheet and the main typeface, inlined: one round trip less before the first
  *    paint, and no text in a fallback font;
- *  - preload hints for the 3D code of the page's machine.
+ *  - preload hints for the 3D code of the page's machine, and on phones for its picture.
+ * Beside them it writes 404.html (a mistyped address shows the front page), robots.txt and,
+ * if the web address is known, sitemap.xml.
  */
 export function prerender(): Plugin {
   let config: ResolvedConfig;
@@ -55,7 +57,7 @@ export function prerender(): Plugin {
         ssr: { noExternal: true },
         build: { ssr: 'src/prerender.tsx', outDir: scratch, emptyOutDir: true, copyPublicDir: false, target: 'es2022' },
       });
-      const { pages } = (await import(pathToFileURL(join(scratch, 'prerender.js')).href)) as typeof import('./src/prerender');
+      const { pages, business } = (await import(pathToFileURL(join(scratch, 'prerender.js')).href)) as typeof import('./src/prerender');
       const list = pages();
       await rm(scratch, { recursive: true, force: true });
 
@@ -98,6 +100,8 @@ export function prerender(): Plugin {
         // only take bandwidth from the hero's pictures.
         const hints = (page.path === '/' ? [] : chunksOf([STAGE, RIG[page.machine]]))
           .map((name) => `<link rel="modulepreload" crossorigin fetchpriority="low" href="/${name}">`)
+          .concat(page.stage ? [`<link rel="preload" as="image" fetchpriority="high" href="${page.stage.href}" media="${page.stage.media}">`] : [])
+          .reverse()
           .join('\n    ');
         const title = attribute(page.title);
         const description = attribute(page.description);
@@ -109,9 +113,10 @@ export function prerender(): Plugin {
           `<meta property="og:description" content="${description}" />`,
           `<meta property="og:image" content="${SITE ?? ''}${page.picture}" />`,
           `<meta name="twitter:card" content="summary_large_image" />`,
-          // No picture of a half-read first screen: its logo would jump when the rest arrives.
-          ...(page.path === '/' ? [`<link rel="expect" href="#story" blocking="render" />`] : []),
+          // No picture of a half-read first screen: what comes after it has to be there first.
+          `<link rel="expect" href="#${page.path === '/' ? 'story' : page.path.split('/').length > 3 ? 'chapter-2' : 'chapter-1'}" blocking="render" />`,
           ...(SITE ? [`<link rel="canonical" href="${SITE}${page.path}" />`, `<meta property="og:url" content="${SITE}${page.path}" />`] : []),
+          ...(SITE && page.path === '/' ? [`<script type="application/ld+json">${JSON.stringify(business(SITE)).replace(/</g, '\\u003c')}</script>`] : []),
         ].join('\n    ');
         const finished = html
           .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
@@ -121,6 +126,20 @@ export function prerender(): Plugin {
         const folder = join(out, page.path);
         await mkdir(folder, { recursive: true });
         await writeFile(join(folder, 'index.html'), finished);
+        // Unknown addresses open the front page (routes.ts), under its own address.
+        if (page.path === '/') {
+          await writeFile(
+            join(out, '404.html'),
+            finished
+              .replace('<head>', () => `<head>\n    <meta name="robots" content="noindex" />\n    <script>history.replaceState(null, '', '/')</script>`)
+              .replace(/\s*<link rel="canonical"[^>]*>/, ''),
+          );
+        }
+      }
+      await writeFile(join(out, 'robots.txt'), `User-agent: *\nAllow: /\n${SITE ? `\nSitemap: ${SITE}/sitemap.xml\n` : ''}`);
+      if (SITE) {
+        const urls = list.map((page) => `  <url><loc>${SITE}${page.path}</loc></url>`).join('\n');
+        await writeFile(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
       }
       config.logger.info(`prerendered ${list.length} pages${SITE ? ` for ${SITE}` : ' (set SITE_URL for link previews)'}`);
     },

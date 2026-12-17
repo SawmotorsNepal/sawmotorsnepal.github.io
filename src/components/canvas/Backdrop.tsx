@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { BufferAttribute, BufferGeometry } from 'three';
+import { framing } from '../../lib/freeArea';
 import { createBackdropMaterial } from '../../shaders/materials';
 import { BG_COLOR } from './Ground';
 
@@ -25,6 +26,7 @@ export function Backdrop() {
   useFrame(({ size }) => {
     material.uniforms.uCentre.value = [backdrop.x, backdrop.y];
     material.uniforms.uAspect.value = size.width / Math.max(1, size.height);
+    material.uniforms.uSpan.value = framing.beyond;
   });
   return <mesh name="backdrop" geometry={geometry} material={material} renderOrder={-10} frustumCulled={false} />;
 }

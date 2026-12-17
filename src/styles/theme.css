@@ -95,6 +95,9 @@
   --gutter: max(clamp(16px, 4vw, 64px), env(safe-area-inset-left), env(safe-area-inset-right));
   --bar: calc(64px * var(--k));
   --topbar-h: calc(var(--bar) + env(safe-area-inset-top));
+  /* Layout of the machine pages: set for phones and portrait tablets in global.css. */
+  --reading: 0;
+  --rest: var(--topbar-h);
 
   /* The machines' black-and-white warning chevrons */
   --chevron: repeating-linear-gradient(-55deg, var(--charcoal) 0 16px, #ffffff 16px 32px);

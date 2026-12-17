@@ -1,11 +1,12 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { transient } from '../../store/useExperienceStore';
+import { transient, useExperienceStore } from '../../store/useExperienceStore';
 import { CIRCUIT_IDS, circuitDrive, cutaway, engineDrive, globalUniforms, hydraulicUniforms, resetHydraulics, stepEngine, type EngineDrive } from '../../shaders/uniforms';
+import { layout } from '../../lib/layout';
 import { extra, frameDelta, play, stage } from '../../lib/stage';
 import { setDecalOpacity } from './parts/CanvasDecals';
 import { setEngineBayVisible, setHydraulicsXray } from './parts/MachineMaterials';
-import { clamp, dampFactor, sampleScalar, type ScalarTrack } from '../../lib/tracks';
+import { clamp, dampFactor, ease, sampleScalar, type ScalarTrack } from '../../lib/tracks';
 
 /** Machine-agnostic shader channels over the chapter coordinate. */
 const GLOBAL_TRACKS = {
@@ -83,6 +84,12 @@ const ENGINE_KEYS = Object.keys(ENGINE_TRACKS) as (keyof EngineDrive)[];
 const smoothDir = new Float32Array(CIRCUIT_IDS.length).fill(1);
 
 /**
+ * Reading layout: the stage stands above text that a visitor may read without scrolling, so a
+ * machine that arrives gets its paint by itself, within this many seconds.
+ */
+const ARRIVAL_S = 1.7;
+
+/**
  * The Director runs FIRST every frame (priority −2). It:
  *  1. converts a pending product reset into `snapThisFrame` so every damped
  *     system in this same frame jumps exactly to Chapter-1 values;
@@ -94,6 +101,8 @@ const smoothDir = new Float32Array(CIRCUIT_IDS.length).fill(1);
  */
 export function Director() {
   const speed = useRef(0);
+  /** `seen`: a painted machine has been on screen. Until then a picture stands in for it (StagePicture). */
+  const arrival = useRef({ share: 1, seen: false });
   useFrame((_, dtRaw) => {
     const dt = frameDelta(dtRaw);
     const snap = transient.resetRequested;
@@ -107,6 +116,7 @@ export function Director() {
       smoothDir.fill(1);
       play.time = 0;
       play.metres = 0;
+      arrival.current.share = arrival.current.seen ? 0 : 1;
     }
 
     globalUniforms.uTime.value += dt;
@@ -121,8 +131,17 @@ export function Director() {
     const k = snap ? 1 : dampFactor(6, dt);
     const g = globalUniforms;
     // The scan waits for its paint; when that arrives late it sweeps in from the start.
-    const reveal = stage.painted ? sampleScalar(GLOBAL_TRACKS.reveal, cf) : 0;
-    g.uBpReveal.value += (reveal - g.uBpReveal.value) * k;
+    let reveal = stage.painted ? sampleScalar(GLOBAL_TRACKS.reveal, cf) : 0;
+    let kr = k;
+    if (stage.painted && layout.reading && useExperienceStore.getState().page === 'machine') {
+      const a = arrival.current;
+      // The first one takes the place of its picture, which is already painted.
+      if (!a.seen) kr = 1;
+      a.seen = true;
+      a.share = Math.min(1, a.share + dt / ARRIVAL_S);
+      reveal = Math.max(reveal, ease(a.share));
+    }
+    g.uBpReveal.value += (reveal - g.uBpReveal.value) * kr;
     g.uBpXray.value += (sampleScalar(GLOBAL_TRACKS.xray, cf) - g.uBpXray.value) * k;
     g.uHydFocus.value += (sampleScalar(GLOBAL_TRACKS.hydFocus, cf) - g.uHydFocus.value) * k;
     setHydraulicsXray(g.uHydFocus.value > 0.35);

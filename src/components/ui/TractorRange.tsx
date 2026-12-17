@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { NONE, sameFigure, TRACTOR_ROWS, tractorCell } from '../../data/tractorComparison';
 import { ALL_TRACTORS, DRIVE_LABEL, driveFor, drivesOf, productOfModel, TRACTOR_ORDER, TRACTORS, type DriveType, type TractorId, type TractorModel } from '../../data/tractors';
 import { openProduct } from '../../lib/navigate';
@@ -35,6 +35,10 @@ export function TractorRange() {
   // A class with a single model has nothing beside it, so it opens with the whole range.
   const own: PowerFilter = TRACTORS[product as TractorId]?.models.length > 1 ? (product as TractorId) : 'all';
   const [power, setPower] = useState<PowerFilter>(own);
+  // On a phone ten tractors below each other are endless; there it opens with its own figures.
+  useEffect(() => {
+    if (own === 'all' && product in TRACTORS && matchMedia('(max-width: 760px)').matches) setPower(product as TractorId);
+  }, [own, product]);
   const [drive, setDrive] = useState<DriveFilter>('any');
   const [onlyDifferences, setOnlyDifferences] = useState(false);
   const only = drive === 'any' ? undefined : drive;

@@ -26,7 +26,10 @@ export function TopBar() {
       <div className="topbar__meta">
         <a className="ask" href={askAbout(machine)} target="_blank" rel="noopener noreferrer" aria-label={`Ask for the price of the ${machine} on WhatsApp`}>
           <WhatsAppIcon />
-          <span>Ask for a price</span>
+          <span className="ask__long">Ask for a price</span>
+          <span className="ask__short" aria-hidden="true">
+            Price
+          </span>
         </a>
         <span className="topbar__chapter" aria-live="polite">
           {chapter}

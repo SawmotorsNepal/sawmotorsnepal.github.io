@@ -33,7 +33,7 @@ export function HomePage() {
         </nav>
         <a className="ask" href={whatsApp(`Hello ${COMPANY.name},`)} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">
           <WhatsAppIcon />
-          <span>WhatsApp</span>
+          <span className="ask__long">WhatsApp</span>
         </a>
       </header>
       <main className="scroller home" id="top">

@@ -10,6 +10,7 @@ const perScene = <T>(make: () => T) => Object.fromEntries(ENGINE_SCENES.map((s) 
 export const engineMarkers = {
   /** World positions on the current machine; null until a rig sets them. */
   world: null as Record<EngineScene, Point[]> | null,
-  /** DOM nodes, written once per drawn frame. */
+  /** DOM nodes, written once per drawn frame: the part with its label, and the line between them. */
   nodes: perScene(() => [] as (HTMLElement | null)[]),
+  lines: perScene(() => [] as (HTMLElement | null)[]),
 };

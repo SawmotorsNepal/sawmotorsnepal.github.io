@@ -6,6 +6,7 @@ import {
   MeshStandardMaterial,
   SRGBColorSpace,
   type BufferGeometry,
+  type Texture,
 } from 'three';
 import { applyMachinePatch } from '../../../shaders/materials';
 import { INSTRUMENT_CLUSTER_ITEMS } from '../../../data/machines';
@@ -84,6 +85,9 @@ export function setDecalOpacity(opacity: number): void {
     m.visible = opacity > 0.01;
   }
 }
+
+/** Artwork of all decals drawn so far, to be sent to the GPU before it is first seen (Stage.tsx). */
+export const decalArtwork = (): Texture[] => [...decals.values()].flatMap((m) => m.map ?? []);
 
 /** Every decal shares one shader, so compiling any of them prepares all. */
 export const anyDecal = (): MeshStandardMaterial | undefined => decals.values().next().value;

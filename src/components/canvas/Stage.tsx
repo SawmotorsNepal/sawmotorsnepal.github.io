@@ -9,13 +9,15 @@ import { keyDepthMaterial, type BakedRig } from './batch/bakeRig';
 import { ContactShadowPass } from './effects/ContactShadowPass';
 import { envelopeMaterial } from './effects/WorkingEnvelope';
 import { soilMaterial } from './effects/SoilStrip';
-import { anyDecal } from './parts/CanvasDecals';
+import { anyDecal, decalArtwork } from './parts/CanvasDecals';
 import { otherMaterials, paintedMaterials } from './parts/MachineMaterials';
 import { ResolutionGovernor } from './ResolutionGovernor';
 import { studio } from './StudioEnvironment';
 
 /** Chapters 2–3 show flowing oil and a pulsing envelope, and the front page's machines work on, even when nobody scrolls. */
 const alwaysMoving = () => (transient.cf > 0.9 && transient.cf < 3.02) || play.joints !== null;
+/** So long after the last scroll the page counts as at rest. */
+const QUIET_MS = 600;
 /** Pause between two pictures of a front page machine that works while nobody scrolls: 30 a second. */
 const CALM_MS = 30;
 
@@ -35,7 +37,7 @@ export function Stage({ onReady }: { onReady: () => void }) {
   const contact = useMemo(() => new ContactShadowPass(0.55), []);
   const governor = useMemo(() => new ResolutionGovernor(), []);
   const calmGovernor = useMemo(() => new ResolutionGovernor(2), []);
-  const state = useRef({ phase: 'waiting' as 'waiting' | 'compiling' | 'ready', rig: null as BakedRig | null, engineFor: null as BakedRig | null, next: null as (() => void) | null, drawnPainted: false, drawnAt: 0 });
+  const state = useRef({ phase: 'waiting' as 'waiting' | 'compiling' | 'ready', rig: null as BakedRig | null, engineFor: null as BakedRig | null, next: null as (() => void) | null, drawnPainted: false, drawnAt: 0, place: 0, placeAt: 0 });
   const alive = useRef(true);
 
   useLayoutEffect(() => {
@@ -46,6 +48,7 @@ export function Stage({ onReady }: { onReady: () => void }) {
     return () => {
       stage.invalidate = null;
       stage.painted = false;
+      delete document.documentElement.dataset.painted;
     };
   }, [gl, invalidate]);
 
@@ -105,8 +108,16 @@ export function Stage({ onReady }: { onReady: () => void }) {
     activeRig.current?.draft(false);
     wake();
     invalidate(); // also behind a covering page: the first painted frame takes longest
+    sendArtwork();
     whenIdle([...otherMaterials(), envelopeMaterial(), soilMaterial()].map((material) => () => void (alive.current && prepare(material))));
   };
+
+  /**
+   * Logos and stripes appear with the paint, while the visitor scrolls. Sending all of them to
+   * the GPU at that moment stops the page for almost half a second on a small laptop, so each
+   * one goes ahead in idle time. Those that are there already cost nothing.
+   */
+  const sendArtwork = () => whenIdle(decalArtwork().map((map) => () => void (alive.current && gl.initTexture(map))));
 
   useFrame((root) => {
     const s = state.current;
@@ -116,6 +127,11 @@ export function Stage({ onReady }: { onReady: () => void }) {
     if (s.phase !== 'ready' || !rig || (stage.covered && s.drawnPainted)) return;
 
     const now = performance.now();
+    const place = transient.cf + play.at;
+    if (place !== s.place) {
+      s.place = place;
+      s.placeAt = now;
+    }
     const awake = now < stage.awakeUntil;
     const moving = awake || stage.ambient > 0 || (alwaysMoving() && !useExperienceStore.getState().reducedMotion);
     // The front page's machines work on at rest. Half the pictures are enough then, and each can be sharper.
@@ -131,13 +147,14 @@ export function Stage({ onReady }: { onReady: () => void }) {
     const pace = calm ? calmGovernor : governor;
     for (const g of [governor, calmGovernor]) {
       g.enter(sceneKey);
-      if (moving && g === pace) g.tick(now);
+      if (moving && g === pace) g.tick(now, now - s.placeAt > QUIET_MS);
       else g.rest();
     }
     const ratio = stage.fixedRatio || (moving ? pace.moving(cssPixels) : governor.still(cssPixels));
     if (Math.abs(root.viewport.dpr - ratio) > 1e-3) setDpr(ratio);
 
     if (rig.sync() || rig !== s.rig) {
+      if (rig !== s.rig && stage.painted) sendArtwork();
       s.rig = rig;
       contact.render(gl, rig);
       gl.shadowMap.needsUpdate = true;
@@ -149,6 +166,7 @@ export function Stage({ onReady }: { onReady: () => void }) {
       if (!engineBuilt) whenIdle([buildEngine], 4000);
     }
     gl.render(scene, camera);
+    if (stage.painted && !s.drawnPainted) document.documentElement.dataset.painted = ''; // the picture that stood in can go
     s.drawnPainted = stage.painted;
     s.next?.();
     s.next = null;

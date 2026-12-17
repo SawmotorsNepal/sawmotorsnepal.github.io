@@ -19,7 +19,9 @@ export default defineConfig({
     ],
   },
   build: {
-    target: 'es2022',
+    // iPhone 6s, 7 and SE stay on iOS 15. three.js uses class syntax that has to be translated for it.
+    target: ['es2020', 'safari15', 'chrome90', 'firefox90', 'edge90'],
+    cssTarget: 'es2022',
     chunkSizeWarningLimit: 1600,
   },
 });

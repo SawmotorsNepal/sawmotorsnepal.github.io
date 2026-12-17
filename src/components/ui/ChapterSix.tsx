@@ -6,7 +6,7 @@ import { BRAND, FORMA_ORDER } from '../../data/machines';
 import { ALL_TRACTORS } from '../../data/tractors';
 import { layOut, whenIdle } from '../../lib/idle';
 import { follow, useBrand, useMachineName, useModelName } from '../../lib/navigate';
-import { useExperienceStore, type ChapterIndex } from '../../store/useExperienceStore';
+import { useExperienceStore } from '../../store/useExperienceStore';
 import { chapterId } from '../scroll/ScrollController';
 import { ContactDetails } from './Contact';
 import { ExportMap } from './ExportMap';
@@ -17,29 +17,21 @@ import { SpecComparison } from './SpecComparison';
 import { TractorRange } from './TractorRange';
 
 const HQ = BRAND.headquarters;
-const SPACERS: ChapterIndex[] = [1, 2, 3, 4, 5];
 const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 
-/**
- * Scroll geometry. Chapters 1–5 are empty "scroll length" sections (their copy is
- * in the fixed ChapterOverlay); Chapter 6 is real document content. Heights are
- * identical for every product, so a product switch never changes offsets.
- */
-export function ChapterSections() {
+/** Chapter 6 is ordinary page content in every layout: it rises over the stage and covers it. */
+export function ChapterSix() {
   const brand = useBrand();
+  const product = useExperienceStore((s) => s.activeProduct);
   const last = useRef<HTMLElement>(null);
-  useEffect(() => whenIdle([...(last.current?.querySelectorAll<HTMLElement>('.compare, .map, .footer') ?? [])].map((el) => () => layOut(el))), [brand]);
+  // Another tractor class brings a new table, so this runs for every machine.
+  useEffect(() => whenIdle([...(last.current?.querySelectorAll<HTMLElement>('.compare, .map, .footer') ?? [])].map((el) => () => layOut(el))), [brand, product]);
   return (
-    <>
-      {SPACERS.map((n) => (
-        <section key={n} id={chapterId(n)} className="chapter-spacer" data-chapter={n} aria-hidden="true" />
-      ))}
-      <section id={chapterId(6)} className="chapter-six" ref={last} data-chapter={6} aria-labelledby="ch6-title">
-        {brand === 'forma' ? <FormaSheet key="forma" /> : <AceSheet key="ace" />}
-        <Dealer />
-        <Footer brand={brand} />
-      </section>
-    </>
+    <section id={chapterId(6)} className="chapter-six" ref={last} data-chapter={6} aria-labelledby="ch6-title">
+      {brand === 'forma' ? <FormaSheet key="forma" /> : <AceSheet key="ace" />}
+      <Dealer />
+      <Footer brand={brand} />
+    </section>
   );
 }
 
@@ -47,7 +39,7 @@ function FormaSheet() {
   const model = useModelName();
   return (
     <>
-      <div className="sheet band on-powder">
+      <div className="sheet sheet--forma band on-powder">
         <div className="band__inner">
           <header className="sheet__head">
             <p className="kicker">
