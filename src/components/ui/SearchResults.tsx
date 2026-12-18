@@ -5,7 +5,7 @@ import { pathOf } from '../../data/routes';
 import { related, search, type Entry } from '../../data/searchIndex';
 import { thumbOf } from '../../data/thumbs';
 import { go } from '../../lib/navigate';
-import { Arrow, DownloadIcon, PhoneIcon, WhatsAppIcon } from './icons';
+import { Arrow, LeafletIcon, PhoneIcon, WhatsAppIcon } from './icons';
 import { closeSearch } from './Search';
 
 const MANY = 7;
@@ -20,7 +20,7 @@ const GROUPS: { title: string; kinds: readonly Entry['kind'][] }[] = [
   { title: 'Contact and service', kinds: ['help'] },
 ];
 
-const iconOf = ({ href = '', kind }: Entry) => (kind === 'leaflet' ? <DownloadIcon /> : href.startsWith('tel:') ? <PhoneIcon /> : href.includes('wa.me') ? <WhatsAppIcon /> : <Arrow />);
+const iconOf = ({ href = '', kind }: Entry) => (kind === 'leaflet' ? <LeafletIcon /> : href.startsWith('tel:') ? <PhoneIcon /> : href.includes('wa.me') ? <WhatsAppIcon /> : <Arrow />);
 
 /** Every result is a real link. Machines go the way of every product click, to Chapter 1. */
 function Result({ e }: { e: Entry }) {
@@ -30,13 +30,12 @@ function Result({ e }: { e: Entry }) {
       <a
         className="hit"
         href={e.route ? pathOf(e.route) : e.href}
-        download={e.download}
         target={away ? '_blank' : undefined}
         rel={away ? 'noopener noreferrer' : undefined}
         onClick={(event) => {
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           if (e.route) event.preventDefault();
-          if (!e.download) closeSearch();
+          closeSearch();
           if (e.route) go(e.route);
         }}
       >

@@ -10,6 +10,7 @@ import { StagePicture } from './components/ui/StagePicture';
 import { TelemetryHUD } from './components/ui/TelemetryHUD';
 import { ChapterSix } from './components/ui/ChapterSix';
 import { SearchDialog } from './components/ui/Search';
+import { LeafletViewer } from './components/ui/Leaflet';
 import { whenIdle } from './lib/idle';
 import { listenToHistory } from './lib/navigate';
 import { useExperienceStore } from './store/useExperienceStore';
@@ -129,6 +130,7 @@ function MachinePage() {
       </main>
 
       <ScrollController />
+      <LeafletViewer />
     </>
   );
 }

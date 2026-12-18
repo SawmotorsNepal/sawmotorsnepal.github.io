@@ -21,7 +21,8 @@ export const SearchIcon = () => (
   </svg>
 );
 
-export const DownloadIcon = () => <Icon d="M11 3h2v9.2l3.3-3.3 1.4 1.4L12 16l-5.7-5.7 1.4-1.4 3.3 3.3V3zM4 18h16v2.4H4V18z" />;
+/** A printed sheet with its lines: the leaflet, read on the site. */
+export const LeafletIcon = () => <Icon d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm2 16H8v-2h8zm0-4H8v-2h8zm-3-5V3.5L18.5 9z" />;
 
 export const FacebookIcon = () => (
   <Icon d="M13.5 22v-8.2h2.8l.5-3.3h-3.3V8.4c0-.9.4-1.7 1.8-1.7h1.6V3.8S15.9 3.5 14.6 3.5c-2.7 0-4.4 1.6-4.4 4.5v2.5H7.4v3.3h2.8V22z" />

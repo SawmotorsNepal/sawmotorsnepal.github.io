@@ -32,7 +32,7 @@ const ROWS_BELOW = 600;
 export function ExplorerControls() {
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
-  const st = useRef({ turn: 36, rise: 15, metre: 0.2, at: new Vector3(), centre: new Vector3(), radius: 3, intro: -1, ready: false, last: '', fit: 1, ox: 0.06, oy: 0.07, dragging: false, still: 0, top: 0 });
+  const st = useRef({ turn: 36, rise: 15, metre: 0.2, at: new Vector3(), centre: new Vector3(), radius: 3, intro: -1, ready: false, last: '', fit: 1, ox: 0.06, oy: 0.07, dragging: false, still: 0, view: '', top: 0 });
 
   // The machine is merged: its size and middle, and the start of its arrival.
   useEffect(() => {
@@ -143,6 +143,9 @@ export function ExplorerControls() {
       areaCentre.divideScalar(total);
     }
     let moving = intro < 1;
+    // Movement one can see: a piece still a centimetre from its place, a label gliding, the view
+    // changing in its third figure. The last creeping of the easing does not count.
+    let visibly = intro < 1;
     for (const p of explorer.pieces) {
       const mine = open !== null && p.area === open;
       // With an area open the slider spreads that area alone; the glass machine stays in one piece.
@@ -157,7 +160,9 @@ export function ExplorerControls() {
         setGlass(p, glassy);
       }
       if (!p.group.position.equals(p.offset)) {
-        if (p.group.position.distanceToSquared(p.offset) > 1e-8) moving = true;
+        const left = p.group.position.distanceToSquared(p.offset);
+        if (left > 1e-8) moving = true;
+        if (left > 1e-4) visibly = true;
         p.group.position.copy(p.offset);
         p.group.userData.moved = true;
       }
@@ -186,7 +191,7 @@ export function ExplorerControls() {
     const framed = screenBox(camera, W, H, areaPieces.length ? areaPieces : explorer.pieces, arrived);
     // While the machine flies together the labels are laid out where it will stand, unseen.
     const room = placeLabels(camera, gl.domElement, open, framed, intro >= 0.92 ? null : arrived, dt);
-    if (room.moving) moving = true;
+    if (room.moving) moving = visibly = true;
     if (framed && room.free && !s.dragging) {
       const kf = 1 - Math.exp(-Math.min(dt, 0.1) * 6);
       // A margin around it: an open area a wide one, so that it stands clear of the glass.
@@ -209,7 +214,9 @@ export function ExplorerControls() {
     if (moving || key !== s.last) wake();
     // The lines to the labels wait until the machine has come to rest: lines that sweep across
     // moving pieces are what made it hard to follow.
-    if (moving || key !== s.last || s.dragging) s.still = now;
+    const view = `${Math.round(s.turn)}:${Math.round(s.rise)}:${(s.metre * s.fit).toPrecision(3)}:${s.at.x.toFixed(2)}:${s.at.y.toFixed(2)}`;
+    if (visibly || view !== s.view || s.dragging) s.still = now;
+    s.view = view;
     const root = explorer.labels.values().next().value?.parentElement;
     const calm = now - s.still > 220 ? 'true' : 'false';
     if (root && root.dataset.calm !== calm) root.dataset.calm = calm;
@@ -388,7 +395,6 @@ function placeLabels(camera: Camera, canvas: HTMLCanvasElement, open: string | n
   let free: Rect | null = null;
   if (framed && items.length) free = bands ? inRows(items, framed, keep, W, H) : inColumns(items, framed, keep, W, H);
   else if (framed) free = { x0: EDGE, y0: EDGE, x1: W - EDGE, y1: H - EDGE };
-  if (free) free = clearOf(free, keep);
 
   // Glide to the places, and draw the lines.
   const kl = 1 - Math.exp(-Math.min(dt, 0.1) * 12);
@@ -529,8 +535,7 @@ function stack(col: Item[], top: number, bottom: number) {
  */
 function inRows(items: Item[], framed: Rect, keep: readonly Rect[], W: number, H: number): Rect {
   const h = Math.max(...items.map((i) => i.h));
-  // Bars across the window close a band; a card in a corner only shortens the rows beside it.
-  const [top, bottom] = span(keep.filter((r) => r.x1 - r.x0 >= W / 2), EDGE, W - EDGE, H);
+  const [top, bottom] = span(keep, EDGE, W - EDGE, H);
   const width = W - 2 * EDGE;
   const needed = Math.ceil((items.reduce((n, i) => n + i.w + 8, 0) * 1.15) / width);
   const rows = Math.max(1, Math.min(2, needed, Math.floor((bottom - top) / (2.4 * (h + ROW)))));
@@ -558,14 +563,7 @@ function inRows(items: Item[], framed: Rect, keep: readonly Rect[], W: number, H
     const band = items.filter((i) => i.side === side).sort((a, b) => a.ax - b.ax);
     for (let r = 0; r < count; r++) {
       const y = side < 0 ? top + (count - 1 - r) * (h + ROW) : bottom - h - (count - 1 - r) * (h + ROW);
-      let lo = EDGE;
-      let hi = W - EDGE;
-      for (const k of keep) {
-        if (k.x1 - k.x0 >= W / 2 || k.y1 <= y || k.y0 >= y + h) continue;
-        if (k.x0 + k.x1 > W) hi = Math.min(hi, k.x0 - 8);
-        else lo = Math.max(lo, k.x1 + 8);
-      }
-      row(band.filter((_, i) => i % count === r), y, side, lo, hi);
+      row(band.filter((_, i) => i % count === r), y, side, EDGE, W - EDGE);
     }
   }
   return { x0: EDGE, y0: above ? top + above * (h + ROW) - ROW + GAP : top + ROW, x1: W - EDGE, y1: below ? bottom - below * (h + ROW) + ROW - GAP : bottom - ROW };
@@ -609,26 +607,6 @@ function row(list: Item[], y: number, side: number, lo: number, hi: number): Ite
 function leaderOf(it: Item, rows: boolean): [number, number, number, number] {
   if (rows) return [Math.min(Math.max(it.ax, it.x + 10), it.x + it.w - 10), it.side < 0 ? it.y + it.h : it.y, it.ax, it.ay];
   return [it.side < 0 ? it.x + it.w + 10 : it.x - 10, it.y + it.h / 2, it.ax, it.ay];
-}
-
-/**
- * The room for the machine without what still stands in it (a card in a corner): of the four
- * ways to step around each such thing, the one that leaves the most room.
- */
-function clearOf(free: Rect, keep: readonly Rect[]): Rect {
-  let out = free;
-  for (const k of keep) {
-    if (k.x1 <= out.x0 || k.x0 >= out.x1 || k.y1 <= out.y0 || k.y0 >= out.y1) continue;
-    const ways: Rect[] = [
-      { ...out, y0: k.y1 + ROW },
-      { ...out, y1: k.y0 - ROW },
-      { ...out, x0: k.x1 + GAP },
-      { ...out, x1: k.x0 - GAP },
-    ];
-    const area = (r: Rect) => Math.max(0, r.x1 - r.x0) * Math.max(0, r.y1 - r.y0);
-    out = ways.reduce((a, b) => (area(b) > area(a) ? b : a));
-  }
-  return out;
 }
 
 /** Whether two segments cross (touching ends do not count). */

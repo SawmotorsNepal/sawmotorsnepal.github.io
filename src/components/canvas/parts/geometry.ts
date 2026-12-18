@@ -527,9 +527,6 @@ export function arcPoints(cx: number, cy: number, r: number, from: number, to: n
   });
 }
 
-/** Mirror an outline about x = 0 (used when a part faces the other way). */
-export const flipX = (points: readonly Corner[]): Corner[] => points.map(([x, y, r]): Corner => [-x, y, r]).reverse();
-
 function trace<T extends Path>(path: T, points: readonly Corner[]): T {
   const n = points.length;
   points.forEach(([x, y, radius = 0], i) => {
@@ -659,17 +656,3 @@ export function lathe(points: readonly (readonly [radius: number, z: number])[],
   );
 }
 
-/** Extrude a 2D side profile (x, y) along Z, centred on z = 0. */
-export function profileGeometry(points: readonly (readonly [number, number])[], depth: number, bevel = 0.02): BufferGeometry {
-  const shape = new Shape(points.map(([x, y]) => new Vector2(x, y)));
-  const g = new ExtrudeGeometry(shape, {
-    depth,
-    bevelEnabled: bevel > 0,
-    bevelSize: bevel,
-    bevelThickness: bevel,
-    bevelSegments: 2,
-    curveSegments: 10,
-  });
-  g.translate(0, 0, -depth / 2);
-  return smoothNormals(g);
-}

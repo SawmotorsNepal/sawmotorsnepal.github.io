@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import App from './App';
 import { parsePath, type Route } from './data/routes';
+import { protectMedia } from './lib/protect';
 
 type PartsRoute = Extract<Route, { page: 'parts' }>;
 import './styles/theme.css';
@@ -10,6 +11,8 @@ import './styles/sheet.css';
 import './styles/home.css';
 import './styles/search.css';
 import './styles/parts.css';
+
+protectMedia();
 
 const root = document.getElementById('root')!;
 const mount = (app: React.ReactElement) => {

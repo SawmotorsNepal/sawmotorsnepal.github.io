@@ -49,6 +49,26 @@ button {
   background: none;
 }
 
+/* Pictures, films, drawings and the 3D stage are for looking at: not dragged out, not saved
+   with a long press (see lib/protect.ts), not printed. */
+img,
+video,
+canvas,
+[data-protected] {
+  -webkit-user-drag: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+@media print {
+  img,
+  video,
+  canvas,
+  [data-protected] {
+    visibility: hidden !important;
+  }
+}
+
 ::selection {
   background: var(--orange);
   color: var(--charcoal);

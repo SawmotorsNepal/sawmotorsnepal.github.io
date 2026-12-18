@@ -20,9 +20,8 @@ export interface Entry extends Searchable {
   sub: string;
   /** A page of this site … */
   route?: Route;
-  /** … or another address: WhatsApp, telephone, PDF. */
+  /** … or another address: WhatsApp, telephone, a machine's leaflet. */
   href?: string;
-  download?: string;
   thumb?: string;
   product?: ProductId;
 }
@@ -121,7 +120,7 @@ const LEAFLET_ENTRIES: readonly Entry[] = CATEGORIES.flatMap((c) =>
     if (!l) return [];
     const bag = new WordBag().add(10, name).add(8, 'leaflet').add(5, c.name, c.brand === 'ace' ? 'tractor' : '');
     bag.needs = ['leaflet'];
-    return entry(`leaflet-${l.file}`, 'leaflet', `${fmt.name(name)} leaflet`, `PDF${l.language ? ` in ${l.language}` : ''}, ${l.pages} pages, ${l.size}`, { href: l.href, download: l.file, thumb: thumbOf(route) }, bag);
+    return entry(`leaflet-${l.href}`, 'leaflet', `${fmt.name(name)} leaflet`, `${l.pages} pages${l.language ? ` in ${l.language}` : ''}, to read on the site`, { href: l.href, thumb: thumbOf(route) }, bag);
   }),
 );
 

@@ -17,7 +17,6 @@ import { useParts } from './partsState';
 import { usePrices, type Prices } from './usePrices';
 
 const Explorer = lazy(() => import('./ExplorerStage'));
-const NO_DRAWINGS: readonly Assembly[] = [];
 
 /** Parts that are bought most often, found by their names. */
 const OFTEN = [
@@ -116,10 +115,20 @@ export function MachineParts({ id, model }: { id: ProductId; model?: ModelId }) 
                 loaded under a drawing, so Back shows it again at once. */}
             {live && (
               <Suspense fallback={null}>
-                <Explorer kind={kind} areas={areas} covered={!!open} drawings={openArea && catalogue ? assemblies.filter((a) => a.area === openArea.id) : NO_DRAWINGS} />
+                <Explorer kind={kind} areas={areas} covered={!!open} />
               </Suspense>
             )}
-            {open && <DrawingView assembly={open} part={part} onPick={pick} />}
+            {open && (
+              <DrawingView
+                assembly={open}
+                part={part}
+                onPick={pick}
+                tag={(() => {
+                  const row = part ? open.rows.find((r) => r.no === part) : undefined;
+                  return row && catalogue ? <PartTag row={row} assembly={open} model={model as CatalogueModel} machine={name} area={openArea} price={prices.of(row.number)} onClose={() => go({ part: null }, true)} /> : null;
+                })()}
+              />
+            )}
           </div>
         </div>
         <div className="parts__panel">
@@ -285,11 +294,91 @@ function AreaPanel({ area, assemblies, name, catalogue, prices }: { area: Area; 
   );
 }
 
+/** What "Add to my list" keeps of a part: its number, its name, and where it sits. */
+const listItem = (row: PartRow, price: ReturnType<Prices['of']>, machine: string, area: Area | undefined, assembly: Assembly) => ({
+  number: price?.newNumber || row.number,
+  name: price?.name || row.name,
+  machine,
+  where: `${area?.name ?? ''} › ${assembly.name}, no. ${row.no}`,
+});
+
+/** WhatsApp message asking for one part. */
+const askFor = (row: PartRow, price: ReturnType<Prices['of']>, machine: string, area: Area | undefined, assembly: Assembly) =>
+  whatsApp(`Hello ${COMPANY.name},\nI need this part for my ${machine}:\n${price?.name || row.name}\nPart number: ${price?.newNumber || row.number}\n(${area?.name ?? ''} › ${assembly.name}, no. ${row.no})`);
+
+/**
+ * The chosen part, pinned to its drawing: its number in the drawing, its name and, large, its
+ * part number to copy or ask for. It shows wherever the part was chosen, in the drawing or in the
+ * list, so on a phone the number is in view without scrolling to the list.
+ */
+function PartTag({ row, assembly, model, machine, area, price, onClose }: { row: PartRow; assembly: Assembly; model: CatalogueModel; machine: string; area?: Area; price: ReturnType<Prices['of']>; onClose: () => void }) {
+  const add = useParts((s) => s.add);
+  const number = price?.newNumber || row.number;
+  const [copied, setCopied] = useState(false);
+  const [added, setAdded] = useState(false);
+  useEffect(() => {
+    setCopied(false);
+    setAdded(false);
+  }, [number]);
+  const copy = () =>
+    void navigator.clipboard?.writeText(number).then(
+      () => setCopied(true),
+      () => undefined,
+    );
+  return (
+    <div className="parttag" role="status" aria-live="polite">
+      <div className="parttag__head">
+        <span className="parttag__no">{row.no}</span>
+        <span className="parttag__name">{price?.name || row.name}</span>
+        <button type="button" className="parttag__close" onClick={onClose} aria-label="Close the part">
+          ✕
+        </button>
+      </div>
+      <div className="parttag__number">
+        <span className="parttag__label">Part number</span>
+        <strong>{number}</strong>
+        <button type="button" className="parttag__copy" onClick={copy}>
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+      </div>
+      {doubtful(row.number) && <p className="parttag__note">Printed so in the catalogue: please ask us.</p>}
+      <p className="parttag__facts">
+        <span>Qty {qtyOn(row, model)}</span>
+        <span>{price?.price != null ? rupees(price.price) : 'Ask for the price'}</span>
+        {price?.stock && <span>{price.stock === 'yes' ? 'In stock' : 'We order it'}</span>}
+      </p>
+      <div className="parttag__actions">
+        <button
+          type="button"
+          className="parttag__add"
+          onClick={() => {
+            add(listItem(row, price, machine, area, assembly));
+            setAdded(true);
+          }}
+        >
+          {added ? 'In your list' : 'Add to my list'}
+        </button>
+        <a className="parttag__ask" href={askFor(row, price, machine, area, assembly)} target="_blank" rel="noopener noreferrer">
+          <WhatsAppIcon />
+          Ask for it
+        </a>
+      </div>
+    </div>
+  );
+}
+
 function AssemblyParts({ assembly, model, part, name, area, prices }: { assembly: Assembly; model: CatalogueModel; part: string | null; name: string; area?: Area; prices: Prices }) {
   const { go, add } = useParts();
   const chosen = useRef<HTMLTableRowElement>(null);
+  // Beside the drawing the list scrolls on its own to the chosen row. On a phone the list is the
+  // page below the drawing: it stays where it is, the part's tag on the drawing shows the number.
   useEffect(() => {
-    chosen.current?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    const row = chosen.current;
+    const panel = row?.closest<HTMLElement>('.parts__panel');
+    if (!row || !panel || getComputedStyle(panel).overflowY === 'visible') return;
+    const r = row.getBoundingClientRect();
+    const p = panel.getBoundingClientRect();
+    if (r.top < p.top + 8 || r.bottom > p.bottom - 8) panel.scrollBy({ top: r.top - p.top - p.height / 3, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }, [part]);
   return (
     <>
@@ -324,7 +413,7 @@ function AssemblyParts({ assembly, model, part, name, area, prices }: { assembly
               on && (
                 <tr key={`${r.no}:${i}:more`} className="partlist__more">
                   <td colSpan={3}>
-                    <PartCard row={r} assembly={assembly} model={model} name={name} area={area} price={price} onAdd={() => add({ number: price?.newNumber || r.number, name: price?.name || r.name, machine: name, where: `${area?.name ?? ''} › ${assembly.name}, no. ${r.no}` })} />
+                    <PartCard row={r} assembly={assembly} model={model} name={name} area={area} price={price} onAdd={() => add(listItem(r, price, name, area, assembly))} />
                   </td>
                 </tr>
               ),
@@ -374,7 +463,7 @@ function PartCard({ row, assembly, model, name, area, price, onAdd }: { row: Par
         </button>
         <a
           className="button"
-          href={whatsApp(`Hello ${COMPANY.name},\nI need this part for my ${name}:\n${price?.name || row.name}\nPart number: ${number}\n(${area?.name ?? ''} › ${assembly.name}, no. ${row.no})`)}
+          href={askFor(row, price, name, area, assembly)}
           target="_blank"
           rel="noopener noreferrer"
           onClick={(e) => e.stopPropagation()}

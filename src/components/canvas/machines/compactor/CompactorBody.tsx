@@ -167,7 +167,9 @@ function Canopy({ L }: { L: Layout }) {
           <mesh geometry={geo.box(0.085, y - 0.1 - 2.2, 0.06, 0.012)} material={mats.trim} position={[-0.795, (y - 0.1 + 2.2) / 2, s * 0.54]} />
           <mesh geometry={plate([[-0.76, y - 0.34], [-0.4, y - 0.13], [-0.5, y - 0.13], [-0.76, y - 0.26]], 0.05, { bevel: 0.006 })} material={mats.trim} position={[0, 0, s * 0.54]} />
           <mesh geometry={geo.box(0.16, 0.14, 0.1, 0.02)} material={mats.trim} position={[-0.795, 2.28, s * 0.54]} />
-          <WorkLamp position={[-0.9, y - 0.3, s * 0.54]} yaw={Math.PI} pitch={-0.2} size={[0.08, 0.09, 0.1]} />
+          <group userData={piece('electrical:work-lamps')}>
+            <WorkLamp position={[-0.9, y - 0.3, s * 0.54]} yaw={Math.PI} pitch={-0.2} size={[0.08, 0.09, 0.1]} />
+          </group>
           {/* hand rails beside the console and the seat */}
           <Tube points={[[0.5, 1.48, s * 0.64], [0.52, 2.0, s * 0.64], [0.46, 2.06, s * 0.64], [0.16, 2.06, s * 0.64], [0.1, 2.0, s * 0.64], [0.1, 1.48, s * 0.64]]} radius={0.016} />
           <Tube points={[[-0.16, 1.48, s * 0.64], [-0.16, 2.0, s * 0.64], [-0.22, 2.07, s * 0.64], [-0.62, 2.07, s * 0.64], [-0.7, 2.0, s * 0.64]]} radius={0.016} />
@@ -205,8 +207,10 @@ function ClosedCab({ L }: { L: Layout }) {
       {zs.map((s) => (
         <group key={s}>
           <mesh geometry={geo.box(0.42, 0.07, 0.016, 0.01)} material={mats.graphite} position={[-0.46, y - 0.02, s * 0.5]} />
-          <WorkLamp position={[0.5, y - 0.1, s * 0.6]} size={[0.09, 0.1, 0.12]} />
-          <WorkLamp position={[-0.92, y - 0.18, s * 0.6]} yaw={Math.PI} size={[0.08, 0.09, 0.11]} />
+          <group userData={piece('electrical:work-lamps')}>
+            <WorkLamp position={[0.5, y - 0.1, s * 0.6]} size={[0.09, 0.1, 0.12]} />
+            <WorkLamp position={[-0.92, y - 0.18, s * 0.6]} yaw={Math.PI} size={[0.08, 0.09, 0.11]} />
+          </group>
           <Tube points={[[0.6, 1.9, s * 0.69], [0.7, 1.95, s * 0.82], [0.66, 2.5, s * 0.8], [0.5, 2.72, s * 0.67]]} radius={0.013} />
           <Mirror position={[0.71, 2.3, s * 0.86]} height={0.26} width={0.15} yaw={s * 0.22} />
           <Tube points={[[-0.34, 2.0, s * 0.71], [-0.34, 2.45, s * 0.69]]} radius={0.012} />
@@ -264,14 +268,16 @@ export function DrumYoke({ L }: { L: Layout }) {
           <mesh geometry={geo.box(0.004, 0.27, 0.34, 0)} material={mats.chevron} position={[F(1.24) + 0.002, 0.935, s * 0.88]} />
           <mesh geometry={geo.box(0.008, 0.06, 0.09, 0.004)} material={mats.paint} position={[F(1.24) + 0.005, 0.95, s * 0.8]} />
           {/* lamp housing: two head lamps and the indicator */}
-          <mesh geometry={plate([[F(0.86), 1.14], [F(1.2), 1.14], [F(1.2), 1.33, 0.03], [F(0.94), 1.35, 0.03]], 0.56, { bevel: 0.014 })} material={mats.blackGloss} position={[0, 0, s * 0.77]} />
-          {[0.64, 0.82].map((q) => (
-            <group key={q} position={[F(1.2) + 0.002, 1.235, s * q]}>
-              <mesh geometry={geo.box(0.012, 0.135, 0.16, 0.008)} material={mats.steel} />
-              <mesh geometry={geo.box(0.014, 0.115, 0.14, 0.008)} material={mats.lamp} position={[0.003, 0, 0]} />
-            </group>
-          ))}
-          <mesh geometry={geo.box(0.014, 0.135, 0.07, 0.008)} material={mats.reflector} position={[F(1.2) + 0.002, 1.235, s * 0.96]} />
+          <group userData={piece('electrical:head-lamps')}>
+            <mesh geometry={plate([[F(0.86), 1.14], [F(1.2), 1.14], [F(1.2), 1.33, 0.03], [F(0.94), 1.35, 0.03]], 0.56, { bevel: 0.014 })} material={mats.blackGloss} position={[0, 0, s * 0.77]} />
+            {[0.64, 0.82].map((q) => (
+              <group key={q} position={[F(1.2) + 0.002, 1.235, s * q]}>
+                <mesh geometry={geo.box(0.012, 0.135, 0.16, 0.008)} material={mats.steel} />
+                <mesh geometry={geo.box(0.014, 0.115, 0.14, 0.008)} material={mats.lamp} position={[0.003, 0, 0]} />
+              </group>
+            ))}
+            <mesh geometry={geo.box(0.014, 0.135, 0.07, 0.008)} material={mats.reflector} position={[F(1.2) + 0.002, 1.235, s * 0.96]} />
+          </group>
           <Tube points={[[F(0.93), 1.35, s * 0.6], [F(0.93), 1.39, s * 0.6], [F(1.1), 1.39, s * 0.6], [F(1.1), 1.34, s * 0.6]]} radius={0.009} />
         </group>
       ))}

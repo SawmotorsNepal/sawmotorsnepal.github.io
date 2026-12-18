@@ -1,4 +1,5 @@
 import { craneModel, MACHINES, type CraneModelId, type MachineKind, type ModelId, type ProductId } from '../machines';
+import { tractorModel, type TractorModelId } from '../tractors';
 import { TRACTOR_AREAS, type AreaId as TractorAreaId } from './catalogue';
 
 /**
@@ -98,11 +99,14 @@ export const AREAS: Readonly<Record<MachineKind, readonly Area[]>> = {
   ],
 };
 
-export const areaOf = (kind: MachineKind, id: string): Area | undefined => AREAS[kind].find((a) => a.id === id);
-
 /** The areas of one machine: only the cranes that slew have a slewing area. */
 export const areasOf = (id: ProductId, model?: ModelId): readonly Area[] => {
   const m = MACHINES[id];
+  // A tractor lists the front axle of the drives it is built with: VEER 3000 and ACE 9000 have no 2WD.
+  if (m.kind === 'tractor') {
+    const t = tractorModel((model ?? m.models[0].id) as TractorModelId);
+    return AREAS.tractor.filter((a) => (a.id !== 'front-axle' || !!t.drives['2wd']) && (a.id !== 'front-axle-4wd' || !!t.drives['4wd']));
+  }
   if (m.kind !== 'crane') return AREAS[m.kind];
   const spec = craneModel((model ?? m.models[0].id) as CraneModelId);
   return AREAS.crane.filter((a) => a.id !== 'slewing' || !!spec.slewing);

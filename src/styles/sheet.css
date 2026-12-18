@@ -715,7 +715,7 @@
   }
 }
 
-/* ── The machine's PDF leaflet ─────────────────────────────────────────── */
+/* ── The machine's leaflet, read on the site (components/ui/Leaflet.tsx) ── */
 
 .leaflet {
   position: relative;
@@ -735,7 +735,9 @@
   justify-self: center;
   width: max-content;
   max-width: 100%;
+  padding: 0;
   border-radius: 2px;
+  cursor: zoom-in;
 }
 .leaflet__cover::before {
   content: '';
@@ -804,7 +806,7 @@
 .leaflet-link .icon {
   width: 18px;
   height: 18px;
-  color: var(--accent, var(--orange));
+  color: var(--orange);
 }
 .leaflet-link span {
   color: var(--ink-3);
@@ -828,6 +830,133 @@
   .leaflet__actions .button {
     flex: 1 1 210px;
     justify-content: center;
+  }
+}
+
+/* The leaflet open over the page: a bar with its name and the zoom, the pages below it. */
+.viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  flex-direction: column;
+  background: rgba(10, 12, 15, 0.97);
+  animation: viewer-in 0.25s var(--ease);
+}
+.viewer__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
+  border-bottom: 1px solid var(--line);
+  background: var(--charcoal);
+}
+.viewer__title {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  line-height: 1.25;
+}
+.viewer__title strong {
+  overflow: hidden;
+  font-size: var(--text-lg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.viewer__title span {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+.viewer__tools {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+.viewer__tools button {
+  min-width: 42px;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  background: var(--plate);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 700;
+}
+.viewer__tools button:hover:not(:disabled) {
+  background: var(--fill-hover);
+}
+.viewer__tools button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.viewer__tools .viewer__close {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--orange);
+  box-shadow: none;
+  color: var(--charcoal);
+  font-size: var(--text-md);
+}
+.viewer__tools .viewer__close:hover {
+  background: var(--orange-lit);
+}
+.viewer__pages {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.viewer__pages:focus-visible {
+  outline-offset: -3px;
+}
+/* As wide as the screen allows, at most a readable width; zoomed, wider, and the box scrolls sideways. */
+.viewer__flow {
+  width: fit-content;
+  min-width: 100%;
+  padding: clamp(12px, 3vw, 32px) clamp(10px, 3vw, 32px) max(28px, env(safe-area-inset-bottom));
+}
+.viewer__sheet {
+  width: calc(min(100vw - 2 * clamp(10px, 3vw, 32px), 1040px * var(--k)) * var(--zoom));
+  margin: 0 auto clamp(16px, 3vw, 28px);
+}
+.viewer__sheet img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: var(--ratio);
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5);
+}
+.viewer__sheet figcaption {
+  margin-top: 8px;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+.viewer__mark {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+@keyframes viewer-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (max-width: 520px) {
+  .viewer__close span {
+    display: none;
+  }
+  .viewer__tools button {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0 10px;
   }
 }
 

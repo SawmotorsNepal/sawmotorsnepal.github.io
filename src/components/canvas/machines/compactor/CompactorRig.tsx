@@ -210,9 +210,12 @@ export default function CompactorRig({ spec }: { spec: CompactorSpec }) {
               </group>
 
               {/* ═════════════ HYDRAULICS ═════════════ */}
-              <group userData={piece('drive:pumps-and-hoses')}>
-                {/* pumps on the engine, then the three circuits */}
+              <group userData={piece('drive:pumps')}>
+                {/* pumps on the engine */}
                 <mesh geometry={geo.box(0.3, 0.24, 0.26, 0.04)} material={mats.graphite} position={pump} />
+              </group>
+              <group userData={piece('hydraulics:hoses')}>
+                {/* the supply from the tank, then the three circuits */}
                 <Hose circuit="supply" radius={0.026} points={[[-1.5, 1.22, 0.1], [-1.25, 1.12, 0.08], [pump[0] - 0.1, pump[1] + 0.06, 0.06]]} />
                 {zs.map((s) => (
                   <Hose key={`tr${s}`} circuit="travel" radius={0.03} points={[[pump[0], pump[1] - 0.06, s * 0.08], [-1.12, 0.82, s * 0.16], [L.rearX + 0.12, L.tyreR + 0.1, s * 0.12]]} />

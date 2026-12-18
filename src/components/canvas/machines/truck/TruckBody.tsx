@@ -124,7 +124,7 @@ export function Chassis() {
       {/* tail: lamps, bumper bar, hazard boards */}
       <mesh geometry={geo.box(0.06, 0.16, halfW * 2 - 0.2, 0.015)} material={mats.graphite} position={[rear, 0.86, 0]} />
       {zs.map((s) => (
-        <group key={`tl${s}`} position={[rear - 0.02, 1.5, s * (halfW - 0.28)]}>
+        <group key={`tl${s}`} position={[rear - 0.02, 1.5, s * (halfW - 0.28)]} userData={piece('electrical:tail-lamps')}>
           <mesh geometry={geo.box(0.05, 0.13, 0.4, 0.012)} material={mats.trim} />
           <mesh geometry={geo.box(0.02, 0.09, 0.16, 0.006)} material={mats.tailLight} position={[-0.026, 0, s * 0.09]} />
           <mesh geometry={geo.box(0.02, 0.09, 0.12, 0.006)} material={mats.reflector} position={[-0.026, 0, -s * 0.09]} />
@@ -201,7 +201,7 @@ export function DriverCab({ beacon }: { beacon: boolean }) {
       {/* bumper and underside */}
       <mesh geometry={plate(at([[2.2, 0.66, 0.05], [0.62, 0.5, 0.08], [0.04, 0.74, 0.06], [0.0, 1.06, 0.05], [0.24, 1.12, 0.04], [2.2, 1.06]]), half * 2 + 0.06, { bevel: 0.03 })} material={mats.graphite} />
       {zs.map((s) => (
-        <group key={`hl${s}`} position={[F(0.03), 0.9, s * (half - 0.26)]}>
+        <group key={`hl${s}`} position={[F(0.03), 0.9, s * (half - 0.26)]} userData={piece('electrical:head-lamps')}>
           <mesh geometry={geo.box(0.06, 0.24, 0.5, 0.03)} material={mats.trim} position={[0.02, 0, 0]} />
           <mesh geometry={geo.box(0.02, 0.15, 0.17, 0.02)} material={mats.lamp} position={[0.05, 0.01, -s * 0.1]} />
           <mesh geometry={geo.box(0.02, 0.15, 0.14, 0.02)} material={mats.lamp} position={[0.05, 0.01, s * 0.08]} />
@@ -220,7 +220,9 @@ export function DriverCab({ beacon }: { beacon: boolean }) {
         <OperatorSeat key={`st${s}`} position={[F(1.42), 1.1, s * 0.62]} height={0.5} />
       ))}
       <mesh geometry={plate(at([[0.28, 1.2, 0.04], [0.5, 1.2, 0.04], [0.6, 1.66, 0.06], [0.3, 1.74, 0.05]]), half * 2 - 0.24, { bevel: 0.02 })} material={mats.interior} />
-      <SteeringColumn position={[F(0.66), 1.36, 0.62]} length={0.42} tilt={0.62} radius={0.22} />
+      <group userData={piece('steering:wheel')}>
+        <SteeringColumn position={[F(0.66), 1.36, 0.62]} length={0.42} tilt={0.62} radius={0.22} />
+      </group>
     </group>
   );
 }

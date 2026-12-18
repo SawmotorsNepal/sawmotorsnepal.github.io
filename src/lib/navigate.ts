@@ -43,8 +43,6 @@ export function go(r: Route): void {
 
 /** Every product click in the site: new address, then Chapter 1. */
 export const openProduct = (id: ProductId, model?: ModelId): void => go({ page: 'product', id, model });
-export const openBrand = (brand: BrandId): void => go({ page: 'brand', brand });
-export const openHome = (): void => go({ page: 'home' });
 
 /** Model or drive switch inside a chapter: the address follows, the story stays where it is. */
 function stay(model: ModelId) {

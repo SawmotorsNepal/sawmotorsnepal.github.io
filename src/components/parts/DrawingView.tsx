@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { drawingOf, type Assembly, type DrawingData } from '../../data/parts/catalogue';
 
 /**
@@ -30,6 +30,25 @@ interface Prepared {
   printed: Set<string>;
   /** Usual distance from a number to the nearest other one. */
   spacing: number;
+  /** What is drawn: the parts and their numbers, without the empty page around them. */
+  crop: [number, number, number, number];
+  /** For an outline that several numbers point at (bolts on a block), the one it belongs to. */
+  owner: Map<number, string>;
+}
+
+/**
+ * Pixels between two numbers on screen: from READABLE on each sits in its disc; from LEGIBLE on
+ * they are plain figures with a dark edge, small but readable; closer still, dots, until zoomed in.
+ */
+const READABLE = 17;
+const LEGIBLE = 10;
+
+/** Scale and offset of the drawing in a window of W × H at the view's zoom and pan. */
+function layout(p: Prepared, W: number, H: number, v: { zoom: number; x: number; y: number }) {
+  const [x0, y0, x1, y1] = p.crop;
+  const fit = Math.min(W / (x1 - x0), H / (y1 - y0)) * 0.96;
+  const s = fit * v.zoom;
+  return { fit, s, ox: (W - (x1 - x0) * s) / 2 - x0 * s + v.x, oy: (H - (y1 - y0) * s) / 2 - y0 * s + v.y };
 }
 
 /** "13A" → "13": one number in the drawing for the versions of a part. */
@@ -123,7 +142,22 @@ async function prepare(page: number): Promise<Prepared> {
   const numbers = data.numbers.map(([text, x, y, piece, line]) => ({ texts: text.split(/[,;]/).map((t) => t.trim()).filter(Boolean), x, y, piece, line }));
   const nearest = numbers.map((n) => Math.min(...numbers.filter((m) => m !== n).map((m) => Math.hypot(m.x - n.x, m.y - n.y)), Infinity)).sort((a, b) => a - b);
   const spacing = nearest.length > 1 ? nearest[Math.floor(nearest.length / 2)] : Infinity;
-  return { data, rest, parts, chosen, paths, centres, numbers, printed: new Set(numbers.flatMap((n) => n.texts)), spacing };
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  const grow = (x: number, y: number) => ((x0 = Math.min(x0, x)), (y0 = Math.min(y0, y)), (x1 = Math.max(x1, x)), (y1 = Math.max(y1, y)));
+  for (const polys of data.pieces) for (const poly of polys) for (let k = 0; k < poly.length; k += 2) grow(poly[k], poly[k + 1]);
+  for (const n of numbers) grow(n.x - 22, n.y - 14), grow(n.x + 22, n.y + 14);
+  const crop: Prepared['crop'] = x1 > x0 ? [Math.max(0, x0 - 16), Math.max(0, y0 - 16), Math.min(w, x1 + 16), Math.min(h, y1 + 16)] : [0, 0, w, h];
+  // Several numbers on one outline: it is the part with the lowest number (the crank case, 1A),
+  // the others (a washer, a plug on it) only point at it.
+  const owner = new Map<number, string>();
+  const value = (t: string) => parseFloat(t) || Infinity;
+  for (const n of numbers) {
+    if (n.piece < 0) continue;
+    const first = n.texts.reduce((a, b) => (value(b) < value(a) ? b : a));
+    const was = owner.get(n.piece);
+    if (was === undefined || value(first) < value(was)) owner.set(n.piece, first);
+  }
+  return { data, rest, parts, chosen, paths, centres, numbers, printed: new Set(numbers.flatMap((n) => n.texts)), spacing, crop, owner };
 }
 
 const load = (page: number) => {
@@ -140,12 +174,14 @@ const load = (page: number) => {
 
 const ease = (t: number) => 1 - (1 - t) ** 3;
 
-export function DrawingView({ assembly, part, onPick }: { assembly: Assembly; part: string | null; onPick: (no: string) => void }) {
+/** `tag`: the chosen part's name and part number, laid over the top of the drawing. */
+export function DrawingView({ assembly, part, onPick, tag }: { assembly: Assembly; part: string | null; onPick: (no: string) => void; tag?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState<Prepared | null>(null);
   const [failed, setFailed] = useState(false);
-  const view = useRef({ zoom: 1, x: 0, y: 0, opened: 0, hover: -1 });
+  const [full, setFull] = useState(false);
+  const view = useRef({ zoom: 1, x: 0, y: 0, opened: 0, hover: -1, focused: '' });
   const draw = useRef<() => void>(() => undefined);
   /** Rows that this drawing shows, so numbers of rows the tractor does not use stay quiet. */
   const known = useMemo(() => new Set(assembly.rows.map((r) => r.no)), [assembly]);
@@ -159,7 +195,7 @@ export function DrawingView({ assembly, part, onPick }: { assembly: Assembly; pa
     let alive = true;
     setReady(null);
     setFailed(false);
-    view.current = { zoom: 1, x: 0, y: 0, opened: performance.now(), hover: -1 };
+    view.current = { zoom: 1, x: 0, y: 0, opened: performance.now(), hover: -1, focused: '' };
     load(assembly.drawing).then(
       (p) => alive && (view.current.opened = performance.now(), setReady(p)),
       () => alive && setFailed(true),
@@ -175,7 +211,7 @@ export function DrawingView({ assembly, part, onPick }: { assembly: Assembly; pa
     const frame = box.current;
     if (!ready || !el || !frame) return;
     const ctx = el.getContext('2d')!;
-    const { data, rest, parts, chosen, paths, centres, numbers, printed, spacing } = ready;
+    const { data, rest, parts, chosen, paths, centres, numbers, printed, spacing, owner } = ready;
     const target = part ? shownAs(part, printed) : null;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const middle = centres.reduce((m, c) => [m[0] + c[0] / centres.length, m[1] + c[1] / centres.length], [0, 0]);
@@ -192,16 +228,38 @@ export function DrawingView({ assembly, part, onPick }: { assembly: Assembly; pa
         el.height = Math.round(H * dpr);
       }
       const v = view.current;
-      const fit = Math.min(W / data.w, H / data.h) * 0.94;
-      const s = fit * v.zoom;
-      const ox = (W - data.w * s) / 2 + v.x;
-      const oy = (H - data.h * s) / 2 + v.y;
+      // A chosen part: zoomed in far enough to read the numbers, and moved into the room below
+      // its tag, unless it can be seen and read where it is.
+      const focus = target ? numbers.find((n) => n.texts.includes(target)) : undefined;
+      if (focus && v.focused !== target) {
+        v.focused = target!;
+        const card = frame.querySelector<HTMLElement>('.parttag');
+        const top = card ? card.offsetTop + card.offsetHeight + 8 : 8;
+        const now = layout(ready, W, H, v);
+        const sx = now.ox + focus.x * now.s;
+        const sy = now.oy + focus.y * now.s;
+        const seen = sx > 24 && sx < W - 24 && sy > top + 16 && sy < H - 64 && spacing * now.s >= LEGIBLE;
+        if (!seen) {
+          const base = layout(ready, W, H, { zoom: 1, x: 0, y: 0 });
+          v.zoom = Math.min(6, Math.max(v.zoom, READABLE / Math.max(1, spacing * base.fit)));
+          const at = layout(ready, W, H, { zoom: v.zoom, x: 0, y: 0 });
+          v.x = W / 2 - (at.ox + focus.x * at.s);
+          v.y = (top + H - 56) / 2 - (at.oy + focus.y * at.s);
+        }
+      }
+      if (!target) v.focused = '';
+      const { s, ox, oy } = layout(ready, W, H, v);
+      const gap = spacing * s;
+      const crowded = gap < LEGIBLE;
+      const plain = !crowded && gap < READABLE;
+      if ((frame.dataset.crowded === 'true') !== crowded) frame.dataset.crowded = String(crowded);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
       ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
       ctx.imageSmoothingQuality = 'high';
       const t = reduced ? 1 : Math.min(1, (performance.now() - v.opened) / OPEN_MS);
-      const picked = new Set(numbers.filter((n) => target && n.texts.includes(target)).map((n) => n.piece).filter((p) => p >= 0));
+      // The chosen part's outline lights up, unless it is another part's that the number only points at.
+      const picked = new Set(numbers.filter((n) => target && n.texts.includes(target) && n.piece >= 0 && n.texts.includes(owner.get(n.piece) ?? '')).map((n) => n.piece));
 
       // Lines that belong to no part come last, with the numbers.
       ctx.globalAlpha = ease(Math.max(0, (t - 0.55) / 0.45));
@@ -225,13 +283,18 @@ export function DrawingView({ assembly, part, onPick }: { assembly: Assembly; pa
           ctx.globalAlpha = 1;
         }
         const b = boundsOf(data.pieces[i], data.w, data.h);
-        ctx.drawImage(lit ? chosen : parts, b[0], b[1], b[2] - b[0], b[3] - b[1], b[0], b[1], b[2] - b[0], b[3] - b[1]);
+        // Shown at a fraction of its size a line thins out of sight: twice over, it stays clear.
+        for (let pass = s < 0.55 ? 2 : 1; pass > 0; pass--) ctx.drawImage(lit ? chosen : parts, b[0], b[1], b[2] - b[0], b[3] - b[1], b[0], b[1], b[2] - b[0], b[3] - b[1]);
         ctx.restore();
       });
+      if (s < 0.55) {
+        ctx.globalAlpha = ease(Math.max(0, (t - 0.55) / 0.45)) * 0.6;
+        ctx.drawImage(rest, 0, 0);
+      }
 
       // Numbers: a small disc each, the chosen one orange with its pointer. Where they stand close
       // together on a small screen, smaller discs, until the drawing is zoomed in.
-      const r = Math.min(11, Math.max(7.5, spacing * s * 0.5)) / s;
+      const r = Math.min(12, Math.max(8.5, spacing * s * 0.5)) / s;
       ctx.globalAlpha = 1;
       ctx.font = `700 ${r * 1.05}px Archivo, Arial, sans-serif`;
       ctx.textAlign = 'center';
@@ -254,6 +317,28 @@ export function DrawingView({ assembly, part, onPick }: { assembly: Assembly; pa
           ctx.fill();
         }
         const label = n.texts.join(', ');
+        // Close together: plain figures, edged in the ground colour so lines do not cut them.
+        if (plain && !lit) {
+          ctx.globalAlpha = appear * (used ? 1 : 0.45);
+          ctx.font = `700 ${11 / s}px Archivo, Arial, sans-serif`;
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = 3.2 / s;
+          ctx.strokeStyle = '#0a0c0f';
+          ctx.strokeText(label, n.x, n.y);
+          ctx.fillStyle = '#8fe0ff';
+          ctx.fillText(label, n.x, n.y);
+          ctx.font = `700 ${r * 1.05}px Archivo, Arial, sans-serif`;
+          return;
+        }
+        // Too close together to read: a dot each, the chosen one still with its number.
+        if (crowded && !lit) {
+          ctx.globalAlpha = appear * (used ? 0.95 : 0.4);
+          ctx.fillStyle = NUMBER;
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, 2.6 / s, 0, Math.PI * 2);
+          ctx.fill();
+          return;
+        }
         const wide = Math.max(r * 2, ctx.measureText(label).width + r * 0.9);
         ctx.globalAlpha = appear * (used ? 1 : 0.45);
         ctx.fillStyle = lit ? CHOSEN : '#0d2533';
@@ -265,6 +350,14 @@ export function DrawingView({ assembly, part, onPick }: { assembly: Assembly; pa
         ctx.fillStyle = lit ? '#14171a' : '#e8f6ff';
         ctx.fillText(label, n.x, n.y + r * 0.06);
       });
+      // The owner's mark, in the corner of the window: the drawing is shown here to be looked at.
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.globalAlpha = 0.5;
+      ctx.font = '600 11px Archivo, Arial, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = '#bcc4cc';
+      ctx.fillText('ACE catalogue · shown by SAW Motors · view only', W - 12, 12);
       ctx.globalAlpha = 1;
       if (t < 1) raf = requestAnimationFrame(paint);
     };
@@ -286,14 +379,10 @@ export function DrawingView({ assembly, part, onPick }: { assembly: Assembly; pa
     const frame = box.current;
     if (!ready || !el || !frame) return;
     const ctx = el.getContext('2d')!;
-    const { data, paths, numbers } = ready;
+    const { paths, numbers } = ready;
     const toDrawing = (e: { clientX: number; clientY: number }) => {
       const rect = el.getBoundingClientRect();
-      const v = view.current;
-      const fit = Math.min(rect.width / data.w, rect.height / data.h) * 0.94;
-      const s = fit * v.zoom;
-      const ox = (rect.width - data.w * s) / 2 + v.x;
-      const oy = (rect.height - data.h * s) / 2 + v.y;
+      const { s, ox, oy } = layout(ready, rect.width, rect.height, view.current);
       return { x: (e.clientX - rect.left - ox) / s, y: (e.clientY - rect.top - oy) / s, s };
     };
     const hit = (x: number, y: number, s: number): { piece: number; no: string | null } => {
@@ -379,6 +468,20 @@ export function DrawingView({ assembly, part, onPick }: { assembly: Assembly; pa
     };
   }, [ready, rowOf, onPick]);
 
+  // Full screen: Escape or the button leaves it; the page under it does not scroll.
+  useEffect(() => {
+    if (!full) return;
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setFull(false);
+    addEventListener('keydown', key);
+    document.documentElement.dataset.drawingFull = '';
+    draw.current();
+    return () => {
+      removeEventListener('keydown', key);
+      delete document.documentElement.dataset.drawingFull;
+      draw.current();
+    };
+  }, [full]);
+
   const zoom = (f: number) => {
     const v = view.current;
     v.zoom = Math.min(6, Math.max(1, v.zoom * f));
@@ -387,11 +490,16 @@ export function DrawingView({ assembly, part, onPick }: { assembly: Assembly; pa
   };
 
   return (
-    <div className="drawing" ref={box}>
+    <div className={`drawing ${full ? 'drawing--full' : ''}`} ref={box}>
       <canvas ref={canvas} className="drawing__canvas" aria-hidden="true" />
+      {tag}
       {!ready && !failed && <p className="drawing__wait">Opening the drawing</p>}
       {failed && <p className="drawing__wait">The drawing could not be loaded. The parts list below has every part.</p>}
+      {ready && <p className="drawing__hint">Zoom in to read the numbers, or tap a part in the list</p>}
       <div className="drawing__zoom">
+        <button type="button" onClick={() => setFull(!full)} aria-label={full ? 'Close full screen' : 'Full screen'} aria-pressed={full}>
+          {full ? '✕' : '⛶'}
+        </button>
         <button type="button" onClick={() => zoom(1.5)} aria-label="Zoom in">
           +
         </button>

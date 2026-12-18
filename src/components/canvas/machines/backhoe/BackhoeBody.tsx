@@ -1,5 +1,5 @@
 import type { BackhoeSpec } from '../../../../data/machines';
-import { arcPoints, geo, plate, sheet, type Corner, type V3 } from '../../parts/geometry';
+import { arcPoints, geo, plate, sheet, type Corner } from '../../parts/geometry';
 import { useMats } from '../../parts/MachineMaterials';
 import { CanvasDecal, drawPanel, drawPlainLogo, drawWarning } from '../../parts/CanvasDecals';
 import { Beacon, CabShell, Dashboard, Levers, Mirror, OperatorSeat, SteeringColumn, TelematicsMast, Tube, WorkLamp } from '../../parts/Cabin';
@@ -197,7 +197,7 @@ function Cab({ L, acCabin, telematics, beacon, sunVisor }: { L: Layout; acCabin:
 
       {/* work lamps under the roof, front and rear */}
       {zs.map((s) => (
-        <group key={`lp${s}`}>
+        <group key={`lp${s}`} userData={piece('electrical:work-lamps')}>
           <WorkLamp position={[-0.12, 2.84, s * 0.7]} yaw={s * -0.25} pitch={-0.12} />
           <WorkLamp position={[-2.04, 2.72, s * 0.68]} yaw={Math.PI + s * 0.2} pitch={-0.2} size={[0.1, 0.1, 0.13]} />
         </group>
@@ -206,7 +206,7 @@ function Cab({ L, acCabin, telematics, beacon, sunVisor }: { L: Layout; acCabin:
       {zs.map((s) => (
         <group key={`hl${s}`}>
           <Tube points={[[-0.13, 2.08, s * 0.82], [0.02, 2.08, s * 0.95]]} />
-          <group position={[0.07, 2.1, s * 1.0]}>
+          <group position={[0.07, 2.1, s * 1.0]} userData={piece('electrical:head-lamps')}>
             <mesh geometry={plate([[-0.07, -0.13, 0.04], [0.06, -0.14, 0.02], [0.06, 0.14, 0.02], [-0.07, 0.12, 0.04]], 0.17, { bevel: 0.018 })} material={mats.trim} />
             <mesh geometry={geo.box(0.008, 0.15, 0.135, 0.003)} material={mats.lamp} position={[0.062, 0.045, 0]} />
             <mesh geometry={geo.box(0.008, 0.07, 0.135, 0.003)} material={mats.reflector} position={[0.062, -0.085, 0]} />
@@ -236,7 +236,9 @@ function Cab({ L, acCabin, telematics, beacon, sunVisor }: { L: Layout; acCabin:
       <OperatorSeat position={[-0.98, 1.3, 0]} height={0.5} />
       <Dashboard position={[-0.22, 1.86, 0]} width={0.56} />
       <mesh geometry={geo.box(0.16, 0.42, 0.34, 0.04)} material={mats.graphite} position={[-0.2, 1.5, 0]} />
-      <SteeringColumn position={[-0.28, 1.62, 0]} length={0.42} tilt={0.55} />
+      <group userData={piece('steering:wheel')}>
+        <SteeringColumn position={[-0.28, 1.62, 0]} length={0.42} tilt={0.55} />
+      </group>
       <Levers at={[[-0.78, 1.68, 0.36], [-0.7, 1.68, 0.36], [-0.78, 1.68, -0.36]]} />
       <Levers at={[[-1.5, 1.72, 0.14], [-1.5, 1.72, -0.14]]} height={0.3} lean={-0.2} />
       <mesh geometry={geo.box(0.3, 0.36, 0.5, 0.04)} material={mats.graphite} position={[-1.5, 1.52, 0]} />
@@ -259,7 +261,7 @@ function RearFenders({ spec, L }: { spec: BackhoeSpec; L: Layout }) {
           {/* axle hub with the planetary reduction */}
           <mesh userData={piece('axles:rear-hubs')} geometry={geo.cylZ(0.2, 0.16, 28)} material={mats.graphite} position={[L.rearX, L.Rr, s * (spec.dimensions.trackRearM / 2 - L.rearTyre.widthM / 2 - 0.07)]} />
           {/* tail lamps */}
-          <group position={[L.rearX - 0.94, 1.12, s * 0.86]}>
+          <group position={[L.rearX - 0.94, 1.12, s * 0.86]} userData={piece('electrical:tail-lamps')}>
             <mesh geometry={geo.box(0.05, 0.1, 0.16, 0.012)} material={mats.trim} />
             <mesh geometry={geo.box(0.02, 0.075, 0.08, 0.006)} material={mats.tailLight} position={[-0.026, 0, s * 0.035]} />
             <mesh geometry={geo.box(0.02, 0.075, 0.05, 0.006)} material={mats.reflector} position={[-0.026, 0, s * -0.045]} />
@@ -311,6 +313,3 @@ function RearFrame({ L }: { L: Layout }) {
     </group>
   );
 }
-
-/** Where hoses cross from the frame to the sliding king post. */
-export const FRAME_PORT: V3 = [-1.94, 1.5, 0];

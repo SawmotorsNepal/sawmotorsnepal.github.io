@@ -6,6 +6,8 @@ dist
 # Stays on this PC: backups and working notes
 _backup-*/
 OPEN-ITEMS.md
+# The leaflets as PDF: the website shows pictures of their pages (tools/leaflets.py), not the files
+leaflet-sources/
 
 # Pages of the parts catalogue drawn once by tools/parts/catalogue.py
 tools/parts/.cache/

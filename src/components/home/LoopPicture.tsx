@@ -75,7 +75,7 @@ export function LoopPicture({ name, width, height, className = '', first = false
   return (
     <span className={`loop ${className}`}>
       <img src={picture} alt="" width={width} height={height} decoding="async" {...(first ? { fetchPriority: 'high' } : { loading: 'lazy' })} />
-      {clip && <video ref={video} muted loop playsInline preload="none" aria-hidden="true" tabIndex={-1} />}
+      {clip && <video ref={video} muted loop playsInline preload="none" aria-hidden="true" tabIndex={-1} disablePictureInPicture controlsList="nodownload noremoteplayback noplaybackrate" />}
     </span>
   );
 }

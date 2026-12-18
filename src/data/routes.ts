@@ -1,13 +1,10 @@
-import { BRAND_ORDER, BRANDS, brandOf, type BrandId } from './brands';
+import { BRAND_ORDER, brandOf, type BrandId } from './brands';
 import { COMPANY } from './company';
 import { ALL_CRANES, ALL_FORMA, FETC, MACHINES, productOfForma, type CraneModelId, type FormaId, type FormaSpec, type ModelId, type ProductId } from './machines';
 import { ALL_TRACTORS, productOfModel, type TractorModel, type TractorModelId } from './tractors';
 
 /** Every address of the site. Each one is delivered as finished HTML (vite.prerender.ts). */
 export type Route = { page: 'home' } | { page: 'brand'; brand: BrandId } | { page: 'product'; id: ProductId; model?: ModelId } | { page: 'parts'; id?: ProductId; model?: ModelId };
-/** A page about one machine: its story, or its spare parts. */
-export type MachineRoute = Extract<Route, { page: 'product' | 'parts' }>;
-
 const FORMA_SLUGS: Record<CraneModelId | Exclude<FormaId, 'crane'>, string> = {
   fc15: 'fc-15',
   fe150: 'fe-150',
@@ -129,4 +126,3 @@ export function metaOf(r: Route): { title: string; description: string } {
 
 /** Landing machine of a brand's first screen. */
 export const LANDING: Record<BrandId, ProductId> = { forma: 'crane', ace: 'ace50' };
-export const brandName = (brand: BrandId) => BRANDS[brand].name;

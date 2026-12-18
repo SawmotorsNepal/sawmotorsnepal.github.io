@@ -153,4 +153,3 @@ export function craneLayout(spec: CraneSpec, cal: BoomCalibration) {
 
 type Half = Omit<ReturnType<typeof craneLayout>, 'back'>;
 export type Layout = Half;
-export type FullLayout = ReturnType<typeof craneLayout>;

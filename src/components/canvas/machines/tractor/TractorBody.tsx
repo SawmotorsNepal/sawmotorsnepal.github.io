@@ -304,6 +304,8 @@ function Driveline({ L }: { L: Layout }) {
   const ex = H.nose - 0.3 * q - long / 2;
   const back = ex - long / 2;
   const reach = L.rear.z - L.rear.widthM * 0.34;
+  /** Top of the casing where the clutch housing meets the gearbox: on its sloping upper edge. */
+  const clutchTop = 0.98 * q + ((0.86 * q - 0.98 * q) * (back - 0.14 * q - H.dash)) / (back - 0.14 * q - (H.dash - 0.06 * q));
   return (
     <group>
       <group userData={piece('engine:block')}>
@@ -337,23 +339,34 @@ function Driveline({ L }: { L: Layout }) {
         ))}
       </group>
 
-      <group userData={piece('gearbox:housing')}>
-        {/* clutch housing and gearbox */}
+      <group userData={piece('clutch:housing')}>
+        {/* clutch housing, bolted to the engine; the release shaft boss on each side */}
         <mesh
-          geometry={plate([[back + 0.02, 0.45 * q, 0.03], [back + 0.02, 1.0 * q, 0.03], [back - 0.14 * q, 0.98 * q, 0.05], [H.dash - 0.06 * q, 0.86 * q, 0.06], [rearX + 0.4 * q, 0.84 * q], [rearX + 0.4 * q, 0.48 * q], [H.dash, 0.45 * q, 0.04]], 0.3 * q, { bevel: 0.03 })}
+          geometry={plate([[back + 0.02, 0.45 * q, 0.03], [back + 0.02, 1.0 * q, 0.03], [back - 0.14 * q, 0.98 * q, 0.05], [H.dash, clutchTop], [H.dash, 0.45 * q]], 0.3 * q, { bevel: 0.03 })}
           material={mats.graphite}
         />
         {zs.map((s) => (
           <Bolts key={`gb${s}`} at={Array.from({ length: 6 }, (_, i): V3 => [back - 0.02, (0.5 + i * 0.092) * q, s * 0.156 * q])} radius={0.012} />
         ))}
         {zs.map((s) => (
-          <group key={`gs${s}`} position={[0, 0, s * 0.152 * q]}>
-            <mesh geometry={geo.box(0.26 * q, 0.2 * q, 0.02, 0.012)} material={mats.blackGloss} position={[(H.dash + rearX + 0.4 * q) / 2 + 0.06 * q, 0.66 * q, 0]} />
-            <Bolts at={[-1, 1].flatMap((i) => [-1, 1].map((j): V3 => [(H.dash + rearX + 0.4 * q) / 2 + 0.06 * q + i * 0.11 * q, 0.66 * q + j * 0.08 * q, s * 0.012]))} radius={0.01} />
+          <group key={`cs${s}`} position={[0, 0, s * 0.152 * q]}>
             {[0.1, 0.22, 0.34].map((d) => (
               <mesh key={d} geometry={geo.box(0.018, 0.34 * q, 0.03, 0.006)} material={mats.graphite} position={[H.dash + d * q, 0.68 * q, 0]} />
             ))}
             <mesh geometry={geo.cylZ(0.085 * q, 0.03, 28)} material={mats.graphite} position={[H.dash + 0.2 * q, 0.64 * q, 0]} />
+          </group>
+        ))}
+      </group>
+      <group userData={piece('gearbox:housing')}>
+        {/* gearbox, from the clutch housing back to the rear axle */}
+        <mesh
+          geometry={plate([[H.dash, clutchTop], [H.dash - 0.06 * q, 0.86 * q, 0.06], [rearX + 0.4 * q, 0.84 * q], [rearX + 0.4 * q, 0.48 * q], [H.dash, 0.45 * q]], 0.3 * q, { bevel: 0.03 })}
+          material={mats.graphite}
+        />
+        {zs.map((s) => (
+          <group key={`gs${s}`} position={[0, 0, s * 0.152 * q]}>
+            <mesh geometry={geo.box(0.26 * q, 0.2 * q, 0.02, 0.012)} material={mats.blackGloss} position={[(H.dash + rearX + 0.4 * q) / 2 + 0.06 * q, 0.66 * q, 0]} />
+            <Bolts at={[-1, 1].flatMap((i) => [-1, 1].map((j): V3 => [(H.dash + rearX + 0.4 * q) / 2 + 0.06 * q + i * 0.11 * q, 0.66 * q + j * 0.08 * q, s * 0.012]))} radius={0.01} />
           </group>
         ))}
       </group>
