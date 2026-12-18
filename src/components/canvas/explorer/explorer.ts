@@ -1,6 +1,7 @@
 import { Box3, BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, Vector3, type Material, type Object3D } from 'three';
 import { createDraftMaterial } from '../../../shaders/materials';
 import { pivotUniform } from '../../../shaders/uniforms';
+import { stage } from '../../../lib/stage';
 import { keyDepthMaterial, type BakedRig } from '../batch/bakeRig';
 import { batchInfo, draftOf, useMats } from '../parts/MachineMaterials';
 
@@ -53,7 +54,8 @@ export interface Piece {
 let glassMaterial: Material | null = null;
 const glass = () => {
   if (!glassMaterial) {
-    const m = createDraftMaterial(0.3);
+    // Faint, so that the open area is what one sees; the outline of the machine stays.
+    const m = createDraftMaterial(0.14);
     m.uniforms = { ...m.uniforms, uBpReveal: { value: 0 }, uBpXray: { value: 0 }, uCut: { value: 0 } };
     m.name = 'explorer-glass';
     glassMaterial = m;
@@ -61,8 +63,13 @@ const glass = () => {
   return glassMaterial;
 };
 
+/**
+ * Turns a piece to glass or back. Back means its hologram while the stage is still compiling the
+ * painted shaders (canvas/Stage.tsx): a painted material drawn before that compiles on the spot,
+ * which froze the spare parts pages for up to 7 s on a first visit.
+ */
 export function setGlass(piece: Piece, on: boolean): void {
-  for (const { mesh, target } of piece.meshes) mesh.material = on ? glass() : target;
+  for (const { mesh, target } of piece.meshes) mesh.material = on ? glass() : stage.painted ? target : draftOf(target);
 }
 
 const IDENTITY = new Matrix4();

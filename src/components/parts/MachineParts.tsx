@@ -17,6 +17,7 @@ import { useParts } from './partsState';
 import { usePrices, type Prices } from './usePrices';
 
 const Explorer = lazy(() => import('./ExplorerStage'));
+const NO_DRAWINGS: readonly Assembly[] = [];
 
 /** Parts that are bought most often, found by their names. */
 const OFTEN = [
@@ -115,7 +116,7 @@ export function MachineParts({ id, model }: { id: ProductId; model?: ModelId }) 
                 loaded under a drawing, so Back shows it again at once. */}
             {live && (
               <Suspense fallback={null}>
-                <Explorer kind={kind} areas={areas} covered={!!open} />
+                <Explorer kind={kind} areas={areas} covered={!!open} drawings={openArea && catalogue ? assemblies.filter((a) => a.area === openArea.id) : NO_DRAWINGS} />
               </Suspense>
             )}
             {open && <DrawingView assembly={open} part={part} onPick={pick} />}

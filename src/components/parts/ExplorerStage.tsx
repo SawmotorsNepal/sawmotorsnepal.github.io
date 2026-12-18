@@ -6,6 +6,7 @@ import { setStageCovered, wake } from '../../lib/stage';
 import { transient } from '../../store/useExperienceStore';
 import { ALIAS, BODY, type Area } from '../../data/parts/areas';
 import type { MachineKind } from '../../data/machines';
+import type { Assembly } from '../../data/parts/catalogue';
 import { useParts } from './partsState';
 
 // Before the stage starts: the machine is merged by area, and stands in its pose of rest.
@@ -18,9 +19,10 @@ const shortOf = (name: string) => name.split(/,| and /)[0];
 
 /**
  * The machine in 3D, its areas named on it. Lives in its own chunk with three.js. `covered`: a
- * drawing lies over it; it stays loaded but draws nothing.
+ * drawing lies over it; it stays loaded but draws nothing. `drawings`: the catalogue drawings of
+ * the open area, pinned to the window beside the area itself, a tap away.
  */
-export default function ExplorerStage({ kind, areas, covered }: { kind: MachineKind; areas: readonly Area[]; covered: boolean }) {
+export default function ExplorerStage({ kind, areas, covered, drawings }: { kind: MachineKind; areas: readonly Area[]; covered: boolean; drawings: readonly Assembly[] }) {
   const { area, apart, go, setApart } = useParts();
   // Read when the machine is merged, a few frames after the stage starts.
   explorer.alias = ALIAS[kind];
@@ -82,6 +84,23 @@ export default function ExplorerStage({ kind, areas, covered }: { kind: MachineK
           </button>
         ))}
       </div>
+      {area && drawings.length > 0 && (
+        <div className="explorer__drawings" data-keep-clear>
+          <p className="explorer__drawings-head">
+            {drawings.length === 1 ? 'Its drawing' : `${drawings.length} drawings`}
+          </p>
+          <ul>
+            {drawings.slice(0, 3).map((d) => (
+              <li key={d.id}>
+                <button type="button" className="explorer__drawing" onClick={() => go({ assembly: d.id })}>
+                  <img src={`/parts/ng/${d.drawing}-s.webp`} alt="" width={160} height={110} decoding="async" />
+                  <span>{d.name}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="explorer__tools">
         <label className="explorer__apart" data-keep-clear>
           <span>Take apart</span>

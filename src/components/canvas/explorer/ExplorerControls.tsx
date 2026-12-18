@@ -6,8 +6,9 @@ import { explorer, setGlass, type Piece } from './explorer';
 
 /**
  * Spare parts pages: the camera, the pieces and the labels of the areas. The machine comes
- * together when it appears; a slider pulls it apart; an open area moves out of the machine and
- * comes apart, while the rest turns to blue glass. Dragging turns the machine; on a phone only
+ * together when it appears; a slider takes it apart like an exploded drawing, each assembly in
+ * one piece along one axis (see `explode`); an open area moves out of the machine whole, and
+ * comes apart only with the slider, while the rest turns to faint blue glass. Dragging turns the machine; on a phone only
  * sideways, so that the page still scrolls.
  *
  * The labels never cover the machine: they stand in a column on each side of it, or on narrow
@@ -31,7 +32,7 @@ const ROWS_BELOW = 600;
 export function ExplorerControls() {
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
-  const st = useRef({ turn: 36, rise: 15, metre: 0.2, at: new Vector3(), centre: new Vector3(), radius: 3, intro: -1, ready: false, last: '', fit: 1, ox: 0.06, oy: 0.07, dragging: false });
+  const st = useRef({ turn: 36, rise: 15, metre: 0.2, at: new Vector3(), centre: new Vector3(), radius: 3, intro: -1, ready: false, last: '', fit: 1, ox: 0.06, oy: 0.07, dragging: false, still: 0, top: 0 });
 
   // The machine is merged: its size and middle, and the start of its arrival.
   useEffect(() => {
@@ -41,6 +42,8 @@ export function ExplorerControls() {
       const s = st.current;
       box.getCenter(s.centre);
       s.radius = Math.max(1, box.getSize(v).length() / 2);
+      s.top = box.max.y;
+      explode(box, s.radius);
       // The first time the machine flies together; after a change it stays where it stands.
       if (first) {
         s.at.copy(s.centre);
@@ -121,12 +124,16 @@ export function ExplorerControls() {
     const k = 1 - Math.exp(-Math.min(dt, 0.1) * 4.5);
     const intro = s.intro < 0 ? 1 : Math.min(1, (now - s.intro) / 1000 / INTRO_S);
     // Arriving: from far apart into one machine.
-    const apart = Math.max(explorer.apart, 1.5 * (1 - ease(intro)));
+    const arriving = 1.5 * (1 - ease(intro));
+    const apart = Math.max(explorer.apart, arriving);
     // An area without pieces of its own in 3D (wiring, say) leaves the machine as it is.
     const areaPieces = explorer.open ? explorer.pieces.filter((p) => p.area === explorer.open) : [];
     const open = areaPieces.length ? explorer.open : null;
     const areaCentre = new Vector3();
+    // An open area rises straight up until it hovers clear of the machine, above its own place.
+    let lift = 0;
     if (areaPieces.length) {
+      lift = Math.max(0, s.top - Math.min(...areaPieces.map((p) => p.box.min.y))) + 0.12 * s.radius;
       let total = 0;
       for (const p of areaPieces) {
         const w = Math.max(0.05, p.size);
@@ -138,7 +145,8 @@ export function ExplorerControls() {
     let moving = intro < 1;
     for (const p of explorer.pieces) {
       const mine = open !== null && p.area === open;
-      goalOf(p, mine, areaCentre, apart, s, goal);
+      // With an area open the slider spreads that area alone; the glass machine stays in one piece.
+      goalOf(p, mine, lift, areaCentre, open !== null && !mine ? arriving : apart, goal);
       const glassGoal = open !== null && !mine ? 1 : 0;
       p.offset.lerp(goal, intro < 1 ? 1 : k);
       p.glass += (glassGoal - p.glass) * k;
@@ -160,7 +168,8 @@ export function ExplorerControls() {
       const box = new Box3();
       for (const p of areaPieces) box.expandByObject(p.group);
       box.getCenter(goal);
-      const r = Math.max(0.35, box.getSize(v).length() / 2);
+      // A small area is not flown into: the camera keeps a distance that shows the glass below it.
+      const r = Math.max(0.35, 0.22 * s.radius, box.getSize(v).length() / 2);
       s.at.lerp(goal, k);
       s.metre += (Math.min(1 / (r * 3), 1.2) - s.metre) * k;
     } else {
@@ -173,14 +182,16 @@ export function ExplorerControls() {
     // room they leave, which the camera fills.
     const W = gl.domElement.clientWidth;
     const H = gl.domElement.clientHeight;
-    const arrived = (p: Piece) => goalOf(p, open !== null && p.area === open, areaCentre, explorer.apart, s, goal);
+    const arrived = (p: Piece) => goalOf(p, open !== null && p.area === open, lift, areaCentre, open !== null && p.area !== open ? 0 : explorer.apart, goal);
     const framed = screenBox(camera, W, H, areaPieces.length ? areaPieces : explorer.pieces, arrived);
     // While the machine flies together the labels are laid out where it will stand, unseen.
     const room = placeLabels(camera, gl.domElement, open, framed, intro >= 0.92 ? null : arrived, dt);
     if (room.moving) moving = true;
     if (framed && room.free && !s.dragging) {
       const kf = 1 - Math.exp(-Math.min(dt, 0.1) * 6);
-      const f = Math.min((room.free.x1 - room.free.x0) / Math.max(1, framed.x1 - framed.x0), (room.free.y1 - room.free.y0) / Math.max(1, framed.y1 - framed.y0));
+      // A margin around it: an open area a wide one, so that it stands clear of the glass.
+      const margin = open ? 0.8 : 0.94;
+      const f = margin * Math.min((room.free.x1 - room.free.x0) / Math.max(1, framed.x1 - framed.x0), (room.free.y1 - room.free.y0) / Math.max(1, framed.y1 - framed.y0));
       const dx = (room.free.x0 + room.free.x1 - framed.x0 - framed.x1) / 2;
       const dy = (room.free.y0 + room.free.y1 - framed.y0 - framed.y1) / 2;
       // Within limits: a small part is not blown up, a machine taken apart not shrunk to a dot.
@@ -196,23 +207,79 @@ export function ExplorerControls() {
 
     const key = `${s.turn}:${s.rise}:${s.metre.toFixed(4)}:${s.at.x.toFixed(4)}`;
     if (moving || key !== s.last) wake();
+    // The lines to the labels wait until the machine has come to rest: lines that sweep across
+    // moving pieces are what made it hard to follow.
+    if (moving || key !== s.last || s.dragging) s.still = now;
+    const root = explorer.labels.values().next().value?.parentElement;
+    const calm = now - s.still > 220 ? 'true' : 'false';
+    if (root && root.dataset.calm !== calm) root.dataset.calm = calm;
+    if (calm === 'false') wake();
     s.last = key;
   }, -1);
 
   return null;
 }
 
-/** Where a piece goes: apart from the middle of the machine, or out of the machine with its area. */
-function goalOf(p: Piece, mine: boolean, areaCentre: Vector3, apart: number, s: { centre: Vector3; radius: number }, out: Vector3) {
-  out.subVectors(p.centre, s.centre);
-  out.set(out.x * 0.75, Math.max(0, out.y) * 0.9 + 0.1 * s.radius, out.z * 1.15).multiplyScalar(apart * 0.95);
-  if (!mine) return out;
-  // The open area leaves the machine upwards and outwards, and its pieces spread.
-  const away = new Vector3().subVectors(areaCentre, s.centre);
-  away.y = Math.max(away.y, 0) + 0.55 * s.radius;
-  away.setLength(0.38 * s.radius);
-  const spread = new Vector3().subVectors(p.centre, areaCentre).multiplyScalar(0.85);
-  return out.add(away).add(spread);
+/** Each piece's way out of the machine when it is fully taken apart (`explode`). */
+const exploded = new WeakMap<Piece, Vector3>();
+
+/**
+ * Plans the exploded view, as in a parts drawing: every assembly moves along one axis of the
+ * machine, the one in whose direction it lies furthest out (up, forward, back or to its side,
+ * never into the ground), and the further out it lies, the further it goes, so that neighbours
+ * on the same side do not end up on top of each other. The middle of the machine stays as the
+ * reference. An assembly keeps its pieces together; only one spread over the whole machine
+ * (the four wheels, the lamps at both ends) moves piece by piece.
+ */
+function explode(machine: Box3, radius: number) {
+  // The middle of the machine by its mass, not its box: a backhoe's arms, raised for travel,
+  // would put the box's middle at the height of the cab.
+  const centre = new Vector3();
+  let weight = 0;
+  for (const p of explorer.pieces) {
+    centre.addScaledVector(p.centre, p.size);
+    weight += p.size;
+  }
+  if (weight > 0) centre.divideScalar(weight);
+  else machine.getCenter(centre);
+  const half = machine.getSize(new Vector3()).multiplyScalar(0.5).max(new Vector3(0.05, 0.05, 0.05));
+  const whole = half.length() * 2;
+  const byArea = new Map<string, Piece[]>();
+  for (const p of explorer.pieces) byArea.set(p.area, [...(byArea.get(p.area) ?? []), p]);
+  const way = (at: Vector3) => {
+    const rel = new Vector3().subVectors(at, centre);
+    const e = rel.clone().divide(half);
+    const x = Math.abs(e.x);
+    // Up wins over a near tie, as in a drawing: a cab or a canopy lifts off rather than sliding back.
+    const y = Math.max(0, e.y) * 1.6;
+    const z = Math.abs(e.z);
+    const most = Math.max(x, y, z);
+    if (most < 0.08) return new Vector3(0, 0.1 * radius, 0); // the core lifts a little, no more
+    // A clear step for every assembly, and its own distance out on top of it, so that the outer
+    // of two neighbours goes further. Long arms (a backhoe's) make the machine wide, so the step
+    // is in metres, not in parts of its size.
+    const step = (d: number) => 0.34 * radius + 0.8 * Math.abs(d);
+    if (most === y) return new Vector3(0, step(rel.y), 0);
+    if (most === x) return new Vector3(Math.sign(rel.x) * step(rel.x), 0.06 * radius, 0);
+    return new Vector3(0, 0.06 * radius, Math.sign(rel.z) * step(rel.z));
+  };
+  for (const pieces of byArea.values()) {
+    const box = new Box3();
+    for (const p of pieces) box.union(p.box);
+    if (box.getSize(v).length() < 0.6 * whole) {
+      const together = way(box.getCenter(new Vector3()));
+      for (const p of pieces) exploded.set(p, together);
+    } else for (const p of pieces) exploded.set(p, way(p.centre));
+  }
+}
+
+/** Where a piece goes: apart with its assembly, or up out of the machine with its open area. */
+function goalOf(p: Piece, mine: boolean, lift: number, areaCentre: Vector3, apart: number, out: Vector3) {
+  if (!mine) return out.copy(exploded.get(p) ?? v.set(0, 0, 0)).multiplyScalar(apart);
+  // In one piece; the slider spreads it, its pieces away from its middle.
+  out.subVectors(p.centre, areaCentre).multiplyScalar(0.9 * Math.min(1, apart));
+  out.y += lift;
+  return out;
 }
 
 interface Rect {
@@ -321,6 +388,7 @@ function placeLabels(camera: Camera, canvas: HTMLCanvasElement, open: string | n
   let free: Rect | null = null;
   if (framed && items.length) free = bands ? inRows(items, framed, keep, W, H) : inColumns(items, framed, keep, W, H);
   else if (framed) free = { x0: EDGE, y0: EDGE, x1: W - EDGE, y1: H - EDGE };
+  if (free) free = clearOf(free, keep);
 
   // Glide to the places, and draw the lines.
   const kl = 1 - Math.exp(-Math.min(dt, 0.1) * 12);
@@ -461,7 +529,8 @@ function stack(col: Item[], top: number, bottom: number) {
  */
 function inRows(items: Item[], framed: Rect, keep: readonly Rect[], W: number, H: number): Rect {
   const h = Math.max(...items.map((i) => i.h));
-  const [top, bottom] = span(keep, EDGE, W - EDGE, H);
+  // Bars across the window close a band; a card in a corner only shortens the rows beside it.
+  const [top, bottom] = span(keep.filter((r) => r.x1 - r.x0 >= W / 2), EDGE, W - EDGE, H);
   const width = W - 2 * EDGE;
   const needed = Math.ceil((items.reduce((n, i) => n + i.w + 8, 0) * 1.15) / width);
   const rows = Math.max(1, Math.min(2, needed, Math.floor((bottom - top) / (2.4 * (h + ROW)))));
@@ -489,25 +558,32 @@ function inRows(items: Item[], framed: Rect, keep: readonly Rect[], W: number, H
     const band = items.filter((i) => i.side === side).sort((a, b) => a.ax - b.ax);
     for (let r = 0; r < count; r++) {
       const y = side < 0 ? top + (count - 1 - r) * (h + ROW) : bottom - h - (count - 1 - r) * (h + ROW);
-      row(band.filter((_, i) => i % count === r), y, side, W);
+      let lo = EDGE;
+      let hi = W - EDGE;
+      for (const k of keep) {
+        if (k.x1 - k.x0 >= W / 2 || k.y1 <= y || k.y0 >= y + h) continue;
+        if (k.x0 + k.x1 > W) hi = Math.min(hi, k.x0 - 8);
+        else lo = Math.max(lo, k.x1 + 8);
+      }
+      row(band.filter((_, i) => i % count === r), y, side, lo, hi);
     }
   }
   return { x0: EDGE, y0: above ? top + above * (h + ROW) - ROW + GAP : top + ROW, x1: W - EDGE, y1: below ? bottom - below * (h + ROW) + ROW - GAP : bottom - ROW };
 }
 
-/** One row of labels in the order of their points, pushed apart; the smallest areas wait when room is short. */
-function row(list: Item[], y: number, side: number, W: number): Item[] {
-  while (list.length && list.reduce((n, i) => n + i.w + 8, -8) > W - 2 * EDGE) {
+/** One row of labels between `lo` and `hi`, in the order of their points, pushed apart; the smallest areas wait when room is short. */
+function row(list: Item[], y: number, side: number, lo: number, hi: number): Item[] {
+  while (list.length && list.reduce((n, i) => n + i.w + 8, -8) > hi - lo) {
     const smallest = list.reduce((a, b) => (b.size < a.size ? b : a));
     list = list.filter((i) => i !== smallest);
   }
   const lay = () => {
-    let x = EDGE;
+    let x = lo;
     for (const it of list) {
-      it.x = Math.max(x, Math.min(it.ax - it.w / 2, W - EDGE - it.w));
+      it.x = Math.max(x, Math.min(it.ax - it.w / 2, hi - it.w));
       x = it.x + it.w + 8;
     }
-    let limit = W - EDGE;
+    let limit = hi;
     for (let i = list.length - 1; i >= 0; i--) {
       list[i].x = Math.min(list[i].x, limit - list[i].w);
       limit = list[i].x - 8;
@@ -533,6 +609,26 @@ function row(list: Item[], y: number, side: number, W: number): Item[] {
 function leaderOf(it: Item, rows: boolean): [number, number, number, number] {
   if (rows) return [Math.min(Math.max(it.ax, it.x + 10), it.x + it.w - 10), it.side < 0 ? it.y + it.h : it.y, it.ax, it.ay];
   return [it.side < 0 ? it.x + it.w + 10 : it.x - 10, it.y + it.h / 2, it.ax, it.ay];
+}
+
+/**
+ * The room for the machine without what still stands in it (a card in a corner): of the four
+ * ways to step around each such thing, the one that leaves the most room.
+ */
+function clearOf(free: Rect, keep: readonly Rect[]): Rect {
+  let out = free;
+  for (const k of keep) {
+    if (k.x1 <= out.x0 || k.x0 >= out.x1 || k.y1 <= out.y0 || k.y0 >= out.y1) continue;
+    const ways: Rect[] = [
+      { ...out, y0: k.y1 + ROW },
+      { ...out, y1: k.y0 - ROW },
+      { ...out, x0: k.x1 + GAP },
+      { ...out, x1: k.x0 - GAP },
+    ];
+    const area = (r: Rect) => Math.max(0, r.x1 - r.x0) * Math.max(0, r.y1 - r.y0);
+    out = ways.reduce((a, b) => (area(b) > area(a) ? b : a));
+  }
+  return out;
 }
 
 /** Whether two segments cross (touching ends do not count). */
