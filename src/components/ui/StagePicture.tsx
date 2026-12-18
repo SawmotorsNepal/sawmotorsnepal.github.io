@@ -1,15 +1,15 @@
 import type { CSSProperties } from 'react';
 import shapes from '../../assets/stage/shapes.json';
 import { pathOf } from '../../data/routes';
-import { useExperienceStore, type ExperienceState } from '../../store/useExperienceStore';
+import { modelOnStage, useExperienceStore, type ExperienceState } from '../../store/useExperienceStore';
 import { READING_QUERY } from '../../lib/layout';
 
 /** Pictures of every machine at the start of Chapter 1, recorded with <ClipRecorder> (`#record:stage`). */
 const files = import.meta.glob<string>('../../assets/stage/*.webp', { eager: true, query: '?url', import: 'default' });
 
-type OnStage = Pick<ExperienceState, 'activeProduct' | 'tractor'>;
+type OnStage = Pick<ExperienceState, 'activeProduct' | 'crane' | 'tractor'>;
 /** Name of the picture: "stage-ace-di-350-ng". */
-const nameOf = (s: OnStage) => `stage-${pathOf({ page: 'product', id: s.activeProduct, model: s.tractor }).split('/').filter(Boolean).join('-')}`;
+const nameOf = (s: OnStage) => `stage-${pathOf({ page: 'product', id: s.activeProduct, model: modelOnStage(s) }).split('/').filter(Boolean).join('-')}`;
 
 /** Picture of the machine on stage. */
 export const stagePicture = (s: OnStage): string | undefined => files[`../../assets/stage/${nameOf(s)}.webp`];

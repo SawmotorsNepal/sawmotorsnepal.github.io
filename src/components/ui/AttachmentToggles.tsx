@@ -1,7 +1,9 @@
-import { FBL, FSD, MACHINES, type CompactorModel, type DrumType } from '../../data/machines';
+import { FBL, FETC, FSD, type CompactorModel, type DrumType } from '../../data/machines';
 import { dotted } from '../../lib/text';
+import { fittings } from '../../data/tractorChapters';
 import { driveFor, figuresOf, tractorModel } from '../../data/tractors';
-import { useExperienceStore, type BackhoeTool, type CraneHookTool, type LoaderTool } from '../../store/useExperienceStore';
+import { useExperienceStore, useStageSpec, type BackhoeTool, type CraneHookTool, type LatticeJib, type LoaderTool } from '../../store/useExperienceStore';
+import { JibTableView } from './LoadTable';
 
 function Toggle({ label, note, on, onChange }: { label: string; note?: string; on: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -28,11 +30,12 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   );
 }
 
-const HOOK_TOOLS: { id: CraneHookTool; label: string }[] = [
+/** Each needs its entry among the options of the crane's leaflet. */
+const HOOK_TOOLS: { id: CraneHookTool; label: string; option?: RegExp }[] = [
   { id: 'none', label: 'Hook' },
-  { id: 'manBasket', label: 'Man basket' },
-  { id: 'fork', label: 'Fork' },
-  { id: 'ram', label: 'Ram' },
+  { id: 'manBasket', label: 'Man basket', option: /basket/i },
+  { id: 'fork', label: 'Fork', option: /^fork/i },
+  { id: 'ram', label: 'Ram', option: /^ram/i },
 ];
 
 const BACKHOE_TOOLS: { id: BackhoeTool; label: string }[] = [
@@ -53,9 +56,11 @@ const LOADER_TOOLS: { id: LoaderTool; label: string }[] = [
 export const MODEL_OPTIONS = (Object.keys(FSD.models) as CompactorModel[]).map((id) => ({ id, label: FSD.models[id].name }));
 export const DRUM_OPTIONS = (Object.keys(FSD.drumNames) as DrumType[]).map((id) => ({ id, label: FSD.drumNames[id] }));
 
+const JIBS: { id: LatticeJib; label: string }[] = [{ id: 'none', label: 'Folded away' }, ...FETC.jib.lengthsM.map((l, i) => ({ id: (i ? 'long' : 'short') as LatticeJib, label: `${l} m` }))];
+const JIB_OFFSETS = FETC.jib.offsetsDeg.map((o) => ({ id: String(o), label: `${o}°` }));
+
 /** Chapter 5 optional-equipment controls (reset to defaults on every product click). */
 export function AttachmentToggles() {
-  const product = useExperienceStore((s) => s.activeProduct);
   const a = useExperienceStore((s) => s.attachments);
   const set = useExperienceStore((s) => s.setAttachment);
   const model = useExperienceStore((s) => s.compactorModel);
@@ -64,16 +69,16 @@ export function AttachmentToggles() {
   const setDrum = useExperienceStore((s) => s.setDrum);
   const tractorId = useExperienceStore((s) => s.tractor);
   const wanted = useExperienceStore((s) => s.drive);
-  const m = MACHINES[product];
+  const m = useStageSpec();
 
   if (m.kind === 'tractor') {
     const t = tractorModel(tractorId);
-    const front = figuresOf(t, driveFor(t, wanted)).frontWeight;
-    const carries = front !== 'No';
-    const rear = t.rearWeight && t.rearWeight !== 'No';
+    const drive = driveFor(t, wanted);
+    const has = fittings(t, drive);
+    if (!Object.values(has).some(Boolean)) return null;
     return (
       <div className="extra">
-        {carries && (
+        {has.front && (
           <Toggle
             label={t.look.weights.standard ? `${t.look.weights.count} front weights` : 'Hanging front weights'}
             note={t.look.weights.standard ? 'Standard' : 'Optional'}
@@ -81,22 +86,35 @@ export function AttachmentToggles() {
             onChange={(v) => set('frontWeights', v)}
           />
         )}
-        {rear && <Toggle label="Rear wheel weights" note={t.rearWeight === 'Yes' ? 'Available' : t.rearWeight!.replace(/ \(optional\)/i, ', optional')} on={a.rearWeights ?? /^One each/.test(t.rearWeight!)} onChange={(v) => set('rearWeights', v)} />}
+        {has.rear && <Toggle label="Rear wheel weights" note={t.rearWeight === 'Yes' ? 'Available' : t.rearWeight!.replace(/ \(optional\)/i, ', optional')} on={a.rearWeights ?? /^One each/.test(t.rearWeight!)} onChange={(v) => set('rearWeights', v)} />}
         {t.trailerHitch && <Toggle label="Trailer hitch" note={t.trailerHitch} on={a.trailerHitch ?? t.trailerHitch === 'Standard'} onChange={(v) => set('trailerHitch', v)} />}
-        {t.id === 'veer3000' && <Toggle label="ROPS bar" note="Optional" on={a.ropsBar} onChange={(v) => set('ropsBar', v)} />}
-        {t.id === 'ace100' && <Toggle label="Beacon light" note="Switch on" on={a.beacon} onChange={(v) => set('beacon', v)} />}
-        {!carries && <p className="extra__note">The 2WD version has no front weight carrier.</p>}
+        {has.rops && <Toggle label="ROPS bar" note="Optional" on={a.ropsBar} onChange={(v) => set('ropsBar', v)} />}
+        {has.beacon && <Toggle label="Beacon light" note="Switch on" on={a.beacon} onChange={(v) => set('beacon', v)} />}
+        {figuresOf(t, drive).frontWeight === 'No' && <p className="extra__note">The 2WD version has no front weight carrier.</p>}
       </div>
     );
   }
 
   if (m.kind === 'crane') {
+    const offers = (option: RegExp) => m.optionalEquipment.some((o) => option.test(o));
+    const tools = HOOK_TOOLS.filter((t) => !t.option || offers(t.option));
     return (
       <div className="extra">
+        {offers(/AC\) cabin/) && <Toggle label="AC cabin" note="Optional" on={a.acCabin} onChange={(v) => set('acCabin', v)} />}
         <Toggle label="Fly jib" note={`${m.chartLimits.flyJibMaxT} T max`} on={a.flyJib} onChange={(v) => set('flyJib', v)} />
-        <Segmented label="Hook attachment" value={a.hookTool} options={HOOK_TOOLS} onChange={(v) => set('hookTool', v)} />
+        {tools.length > 1 && <Segmented label="Hook attachment" value={a.hookTool} options={tools} onChange={(v) => set('hookTool', v)} />}
         <Toggle label="Rotating beacon" note="Switch on" on={a.beacon} onChange={(v) => set('beacon', v)} />
-        <p className="extra__fine">Also optional: {dotted(m.optionalEquipment.filter((o) => !/fly jib|basket|fork|^ram/i.test(o)))}</p>
+        <p className="extra__fine">Also optional: {dotted(m.optionalEquipment.filter((o) => !/fly jib|basket|fork|^ram|AC\) cabin/i.test(o)))}</p>
+      </div>
+    );
+  }
+
+  if (m.kind === 'truck') {
+    return (
+      <div className="extra">
+        <Segmented label="Lattice jib" value={a.latticeJib} options={JIBS} onChange={(v) => set('latticeJib', v)} />
+        {a.latticeJib !== 'none' && <Segmented label="Offset to the boom" value={String(a.jibOffset)} options={JIB_OFFSETS} onChange={(v) => set('jibOffset', Number(v) as 0 | 15 | 30)} />}
+        <JibTableView />
       </div>
     );
   }

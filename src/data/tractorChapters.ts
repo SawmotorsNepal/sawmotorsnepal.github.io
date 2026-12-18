@@ -1,6 +1,6 @@
 import type { ChapterContent } from './chapters';
 import { SCENES, type EngineScene } from './engineScenes';
-import { ACE_TAGLINE, DRIVE_LABEL, drivesOf, figuresOf, gearsText, leftRight, liftText, metres, productOfModel, span, speedText, TRACTORS, type DriveType, type TractorEngine, type TractorModel } from './tractors';
+import { ACE_TAGLINE, DRIVE_LABEL, drivesOf, figuresOf, frontTyres, gearsText, leftRight, liftText, metres, productOfModel, rearTyres, reverseText, span, speedNote, speedText, TRACTORS, type DriveType, type TractorEngine, type TractorModel } from './tractors';
 import { grouped } from '../lib/text';
 
 /**
@@ -21,9 +21,29 @@ type Stat = { label: string; value: string };
 /** Lines without a published figure are dropped. */
 const stats = (...list: readonly (readonly [label: string, value: string | undefined])[]): Stat[] => list.flatMap(([label, value]) => (value ? [{ label, value }] : []));
 
-export const enginePower = (e: TractorEngine) => `${e.powerHp}${NB}HP (${e.powerKw}${NB}kW)${e.ratedRpm ? ` @${NB}${e.ratedRpm}${NB}rpm` : ''}`;
-export const engineTorque = (e: TractorEngine) => `${e.maxTorqueNm}${NB}Nm @${NB}${e.maxTorqueRpm}${NB}rpm`;
+export const enginePower = (e: TractorEngine) => `${e.powerHp}${NB}HP${e.powerKw ? ` (${e.powerKw}${NB}kW)` : ''}${e.ratedRpm ? ` @${NB}${e.ratedRpm}${NB}rpm` : ''}`;
+export const engineTorque = (e: TractorEngine) => (e.maxTorqueNm ? `${e.maxTorqueNm}${NB}Nm${e.maxTorqueRpm ? ` @${NB}${e.maxTorqueRpm}${NB}rpm` : ''}` : undefined);
+export const ptoTorque = (m: TractorModel) => (m.pto.torqueNm ? `${m.pto.torqueNm}${NB}Nm` : undefined);
 export const AIR_CLEANER = 'Dry, with clogging sensor';
+
+/** How the power strokes of the engine follow each other. */
+const STROKES: Record<TractorEngine['cylinders'], string> = {
+  2: 'Between their power strokes the heavy flywheel keeps the crankshaft turning.',
+  3: 'Their power strokes follow each other every 240° of the crankshaft.',
+  4: 'One of the four is always on its power stroke.',
+};
+
+/** Equipment of this model that Chapter 5 can put on the tractor (see AttachmentToggles). */
+export const fittings = (m: TractorModel, drive: DriveType) => {
+  const front = figuresOf(m, drive).frontWeight;
+  return {
+    front: front !== undefined && front !== 'No',
+    rear: m.rearWeight !== undefined && m.rearWeight !== 'No',
+    hitch: m.trailerHitch !== undefined,
+    rops: m.id === 'veer3000',
+    beacon: m.id === 'ace100',
+  };
+};
 
 const enginePanel = (scene: EngineScene, kicker: string) => ({ index: 2 as const, window: SCENES[scene].window, scene, kicker, side: 'left' as const, extra: scene });
 
@@ -32,14 +52,16 @@ export function tractorChapters(m: TractorModel, drive: DriveType): ChapterConte
   const F = figuresOf(m, drive);
   const power = F.steering === 'Power';
   const h = m.hydraulics;
-  const count = e.cylinders === 3 ? 'three' : 'four';
+  const count = { 2: 'two', 3: 'three', 4: 'four' }[e.cylinders];
   const { station } = m.look;
   const lift = liftText(m);
   const four = drive === '4wd';
   const { withBrakes, withoutBrakes } = F.turningMm;
   const circle = withoutBrakes
     ? ` The tractor drives once around its published turning circle: the outer front wheel follows the dashed line${withBrakes ? '. With one rear wheel braked it turns on the solid one' : ''}.`
-    : withBrakes
+    : withBrakes?.radiusM && withBrakes.radiusM.length > 1
+      ? ` The leaflet prints two turning radii, ${withBrakes.radiusM.map((r) => `${r}${NB}m`).join(' and ')}. The tractor drives once around the larger circle.`
+      : withBrakes
       ? ' The tractor drives once around its published turning circle, with one rear wheel braked.'
       : ' The leaflet gives no confirmed turning circle, so the steering angle shown is only an example.';
   const down = m.id === 'veer3000';
@@ -55,10 +77,10 @@ export function tractorChapters(m: TractorModel, drive: DriveType): ChapterConte
       body: `${m.highlight}.${choice ? ` Choose ${choice}: the tractor and every figure change with it.` : ` ${e.cylinders} cylinders and ${drivesOf(m)[0] === '4wd' ? 'four' : 'two'} driven wheels in a tractor ${metres(F.lengthMm)} long.`}`,
       stats: stats(
         ['Power', `${e.powerHp}${NB}HP`],
-        ['Weight', `${grouped(F.weightKg)}${NB}kg`],
+        [F.weightNote ? `Weight, ${F.weightNote}` : 'Weight', `${grouped(F.weightKg)}${NB}kg`],
         ['Drive', DRIVE_LABEL[drive]],
         ['Lift capacity', lift],
-        ['Gearbox', m.gears && `${gearsText(m)}, ${m.gears.type.toLowerCase()}`],
+        ['Gearbox', m.gears && [gearsText(m), m.gears.type?.toLowerCase()].filter(Boolean).join(', ')],
         ['Forward speed', speedText(m)],
         ['Wheelbase', `${grouped(F.wheelbaseMm)}${NB}mm`],
         ['Ground clearance', F.clearanceMm ? `${grouped(F.clearanceMm)}${NB}mm` : undefined],
@@ -92,11 +114,12 @@ export function tractorChapters(m: TractorModel, drive: DriveType): ChapterConte
     {
       ...enginePanel('power', 'Engine at Work'),
       title: `${e.powerHp}${NB}HP at work`,
-      body: `Each of the ${count} cylinders draws in air, compresses it, burns fuel and pushes out the gas. ${e.cylinders === 3 ? 'Their power strokes follow each other every 240° of the crankshaft.' : 'One of the four is always on its power stroke.'} Scroll to run the engine up${e.ratedRpm ? ` to ${e.ratedRpm} rpm` : ''}.`,
+      body: `Each of the ${count} cylinders draws in air, compresses it, burns fuel and pushes out the gas. ${STROKES[e.cylinders]} Scroll to run the engine up${e.ratedRpm ? ` to ${e.ratedRpm} rpm` : ''}.`,
       stats: stats(
         ['Engine', `${e.make} ${e.model}${e.coldStartKit ? ' (cold start kit optional)' : ''}`],
         ['Rated power', enginePower(e)],
         ['Max torque', engineTorque(e)],
+        ['Torque at the PTO', ptoTorque(m)],
         ['Cylinders', `${e.cylinders}, bore and stroke ${e.boreMm} / ${e.strokeMm}${NB}mm, ${grouped(e.displacementCc)}${NB}cc`],
         ['Idle speed', e.idle && `${e.idle} rpm`],
         ['Clutch', m.clutch],
@@ -123,13 +146,15 @@ export function tractorChapters(m: TractorModel, drive: DriveType): ChapterConte
       window: [2, 2.95],
       kicker: TRACTOR_KICKERS[3],
       title: lift ? `Raises ${lift}` : 'Lift, lower, drive',
-      body: `The linkage raises the implement and sets it down, draft control holds it at working depth, and the PTO shaft drives it. The tool shown is ${m.id === 'veer3000' ? 'a 3 ft rotavator, one of the implements its leaflet recommends' : 'an example; the leaflet names none'}.`,
+      body: `The linkage raises the implement and sets it down, draft control holds it at working depth, and the PTO shaft drives it. The tool shown is ${m.rotavatorFt ? `a ${m.rotavatorFt} ft rotavator, as its leaflet recommends` : 'an example; the leaflet names none'}.`,
       stats: stats(
         ['Lift capacity', lift && `${lift} at the hitch`],
         ['Linkage', h.linkage],
         ['Draft control', h.draftControl],
         ['PTO speed', `${m.pto.speeds}${NB}rpm`],
         ['PTO power', m.pto.hp ? `${m.pto.hp}${NB}HP` : undefined],
+        ['PTO torque', ptoTorque(m)],
+        ['PTO shaft', m.pto.splines ? `${m.pto.splines} splines` : undefined],
         ['PTO control', m.pto.actuation],
         ['Best suited for', m.suitableFor?.join(' · ')],
       ),
@@ -143,9 +168,11 @@ export function tractorChapters(m: TractorModel, drive: DriveType): ChapterConte
       title: four ? 'All four wheels pull' : 'Two wheels drive, two steer',
       body: `${four ? 'A propeller shaft under the gearbox drives the front axle, whose large lugged tyres pull and steer.' : 'The front wheels roll on ribbed tyres, which hold their line and turn easily.'}${circle}`,
       stats: stats(
-        ['Gearbox', m.gears && `${gearsText(m)}, ${m.gears.type}`],
+        ['Gearbox', m.gears && [gearsText(m), m.gears.type].filter(Boolean).join(', ')],
         ['Clutch', m.clutch],
-        ['Forward speed', m.speed && `${speedText(m)} @${NB}${m.speed.atRpm}${NB}rpm${m.speed.note ? ` (${m.speed.note})` : ''}`],
+        ['Forward speed', speedNote(m)],
+        ['Reverse speed', reverseText(m)],
+        ['Final drive', m.finalDrive],
         ['Differential lock', m.diffLock],
         ['Front axle', m.frontAxle],
         ['Steering', F.steering],
@@ -153,9 +180,9 @@ export function tractorChapters(m: TractorModel, drive: DriveType): ChapterConte
         ['Parking brake', m.brakes.parking],
         ['Turning circle, with brakes', leftRight(F.turningMm.withBrakes)],
         ['Turning circle, without', leftRight(F.turningMm.withoutBrakes)],
-        ['Tyres front / rear', `${F.tyres.front} / ${F.tyres.rear}${F.tyres.rearOption ? ` (optional ${F.tyres.rearOption})` : ''}`],
-        ['Track front', span(F.trackMm.front)],
-        ['Track rear', span(F.trackMm.rear)],
+        ['Tyres front / rear', `${frontTyres(F)} / ${rearTyres(F)}`],
+        ['Track front', F.trackMm && span(F.trackMm.front)],
+        ['Track rear', F.trackMm && span(F.trackMm.rear)],
       ),
       side: 'left',
       extra: 'tractorDrive',
@@ -171,7 +198,7 @@ export function tractorChapters(m: TractorModel, drive: DriveType): ChapterConte
           : station === 'canopy'
             ? `The sun roof stands on ${m.rops === 'Yes' ? 'a roll-over protection structure (ROPS)' : 'a frame'} behind the seat.`
             : 'Seat, levers and steering wheel stand free, so the implement and both rear wheels are in sight.'
-      } Fit the equipment below and see it on the tractor.`,
+      }${Object.values(fittings(m, drive)).some(Boolean) ? ' Fit the equipment below and see it on the tractor.' : ''}`,
       stats: stats(
         ['Seat', m.seat],
         ['Features', m.features?.join(' · ')],

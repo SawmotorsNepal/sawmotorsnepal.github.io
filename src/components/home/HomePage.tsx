@@ -1,10 +1,9 @@
 import { COMPANY, whatsApp } from '../../data/company';
-import { BRAND_ORDER } from '../../data/brands';
-import { follow } from '../../lib/navigate';
 import { HomeScroll } from '../scroll/HomeScroll';
 import { WhatsAppIcon } from '../ui/icons';
-import { Logo } from '../ui/Logo';
+import { MainNav } from '../ui/MainNav';
 import { SawLogo } from '../ui/SawLogo';
+import { SearchButton } from '../ui/Search';
 import { HomeCompany } from './HomeCompany';
 import { HomeHero } from './HomeHero';
 import { HomeStory } from './HomeStory';
@@ -18,23 +17,21 @@ export function HomePage() {
         <a className="saw-plate" href="#top" aria-label={`${COMPANY.name}, top of the page`} onClick={(e) => (e.preventDefault(), window.scrollTo({ top: 0, behavior: 'smooth' }))}>
           <SawLogo />
         </a>
-        <nav className="topbar__links" aria-label="Main">
-          {BRAND_ORDER.map((brand) => (
-            <a key={brand} className="brands__tab" {...follow({ page: 'brand', brand })}>
-              <Logo brand={brand} />
-            </a>
-          ))}
+        <MainNav current={null} className="topbar__links">
           <a className="topbar__text" href="#company">
             Company
           </a>
           <a className="topbar__text" href="#enquiry">
             Enquiry
           </a>
-        </nav>
-        <a className="ask" href={whatsApp(`Hello ${COMPANY.name},`)} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">
-          <WhatsAppIcon />
-          <span className="ask__long">WhatsApp</span>
-        </a>
+        </MainNav>
+        <div className="topbar__meta">
+          <SearchButton look="bar" />
+          <a className="ask" href={whatsApp(`Hello ${COMPANY.name},`)} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">
+            <WhatsAppIcon />
+            <span className="ask__long">WhatsApp</span>
+          </a>
+        </div>
       </header>
       <main className="scroller home" id="top">
         <HomeHero />

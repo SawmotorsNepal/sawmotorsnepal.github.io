@@ -1,5 +1,5 @@
 /**
- * Four-stroke cycle of an inline four or three, in slow motion. Pure maths, shared by the 3D
+ * Four-stroke cycle of an inline engine with two to four cylinders, in slow motion. Pure maths, shared by the 3D
  * engine, the HUD and the chapter panel, so a piston, its colour and its label always
  * agree. Lengths are in engine space (see EngineBay.tsx).
  */
@@ -8,10 +8,13 @@ export const CRANK = { y: 0.24, radius: 0.07, rod: 0.18 } as const;
 export const STROKES = ['Intake', 'Compression', 'Power', 'Exhaust'] as const;
 export type Stroke = 0 | 1 | 2 | 3;
 
-export type CylinderCount = 3 | 4;
+export type CylinderCount = 2 | 3 | 4;
 
-/** Where in the 720° cycle each cylinder is when cylinder 1 starts: firing order 1-3-4-2, or 1-3-2. */
-const OFFSET: Record<CylinderCount, readonly number[]> = { 4: [0, 180, 540, 360], 3: [0, 240, 480] };
+/**
+ * Where in the 720° cycle each cylinder is when cylinder 1 starts: firing order 1-3-4-2, or
+ * 1-3-2. The two of the DI 305 NG are shown half a turn apart, one up while the other is down.
+ */
+const OFFSET: Record<CylinderCount, readonly number[]> = { 4: [0, 180, 540, 360], 3: [0, 240, 480], 2: [0, 540] };
 
 const TAU = Math.PI * 2;
 

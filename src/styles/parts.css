@@ -1,0 +1,861 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Spare parts pages: the machine in 3D, the drawings of the catalogue, the parts list.
+   The same grounds and roles as the machine pages: dark studio for the machine and its
+   drawings, powder white for the long list. Orange = chosen by the visitor.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.topbar--parts {
+  grid-template-columns: auto 1fr;
+}
+/* Phones: one line, as on the front page; the categories' line of the machine pages is not here. */
+@media (orientation: portrait) and (max-width: 760px) {
+  :root:has(.topbar--parts) {
+    --topbar-h: calc(var(--bar) + env(safe-area-inset-top));
+  }
+  .topbar--parts {
+    grid-template-rows: var(--bar);
+  }
+}
+.topbar--parts .topbar__meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.parts {
+  min-height: 70vh;
+  padding-top: var(--topbar-h);
+  background: var(--studio);
+}
+.parts__h2 {
+  margin: 0 0 16px;
+  font-size: clamp(28px, 3.4vw, 46px);
+  text-transform: uppercase;
+}
+.parts__lede {
+  max-width: 64ch;
+  margin: 12px 0 0;
+  color: var(--ink-2);
+  font-size: var(--text-lg);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+/* ── The start page ────────────────────────────────────────────────────── */
+
+.parts__intro {
+  padding-block: clamp(26px, 5vh, 56px) clamp(8px, 2vh, 20px);
+}
+.parts__intro .parts__title {
+  font-size: clamp(42px, 6.4vw, 88px);
+}
+
+/* ── The finder: the machine (or a drawing) beside the list ─────────────── */
+
+.parts__work {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(330px, 1fr);
+  height: clamp(470px, calc(100svh - var(--topbar-h) - 24px), 900px);
+  margin: 12px var(--gutter) clamp(28px, 5vh, 56px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.parts__stage {
+  position: relative;
+  min-height: 0;
+  background: #0a0c0f;
+}
+.parts__view {
+  position: absolute;
+  inset: 0;
+  scroll-margin-top: var(--topbar-h);
+}
+.parts__head {
+  position: absolute;
+  z-index: 2;
+  top: clamp(14px, 2.6vh, 26px);
+  left: clamp(16px, 2vw, 28px);
+  max-width: min(44%, 420px);
+  pointer-events: none;
+}
+.parts__title {
+  margin: 6px 0 0;
+  font-size: clamp(34px, 3.9vw, 62px);
+  line-height: 0.9;
+  text-transform: uppercase;
+}
+.parts__head .parts__lede {
+  margin-top: 10px;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+.parts__tools {
+  position: absolute;
+  z-index: 2;
+  top: clamp(14px, 2.6vh, 26px);
+  right: clamp(14px, 1.6vw, 24px);
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+}
+.parts__machine-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-decoration: none;
+}
+.parts__machine-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* An open area comes closer: the name stays, its explanation makes room. */
+.parts__work[data-area] .parts__head .parts__lede {
+  display: none;
+}
+/* A drawing needs the whole window. */
+.parts__work[data-open='drawing'] .parts__head,
+.parts__work[data-open='drawing'] .parts__tools {
+  display: none;
+}
+.parts__panel {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px clamp(16px, 2vw, 26px) 28px;
+  border-left: 1px solid var(--line);
+  background: var(--charcoal);
+}
+.parts__poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: opacity 0.6s;
+  pointer-events: none;
+}
+:root[data-painted] .parts__poster {
+  opacity: 0;
+}
+
+/* The 3D machine */
+.explorer {
+  position: absolute;
+  inset: 0;
+}
+.explorer__canvas {
+  position: absolute;
+  inset: 0;
+}
+.explorer__labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.explorer__label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 5px 10px 4px;
+  border-radius: 99px;
+  background: rgba(13, 37, 51, 0.9);
+  box-shadow: inset 0 0 0 1px var(--live);
+  color: #e8f6ff;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: auto;
+  transition: opacity 0.4s, background-color 0.2s, color 0.2s;
+}
+/* Narrow windows: short names in rows above and below the machine. */
+.explorer__short,
+.explorer__labels[data-mode='rows'] .explorer__long {
+  display: none;
+}
+.explorer__labels[data-mode='rows'] .explorer__short {
+  display: inline;
+}
+.explorer__labels[data-mode='rows'] .explorer__label {
+  padding: 4px 8px 3px;
+  font-size: 12.5px;
+}
+.explorer__label[data-hidden='true'] {
+  opacity: 0;
+  pointer-events: none;
+}
+/* The line from each label to its area, ending in a dot on the machine. */
+.explorer__leaders {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.explorer__leaders g {
+  transition: opacity 0.4s;
+}
+.explorer__leaders g[data-hidden='true'] {
+  opacity: 0;
+}
+.explorer__leaders path {
+  fill: none;
+  stroke: var(--live);
+  stroke-width: 1;
+  stroke-opacity: 0.75;
+}
+.explorer__leaders circle {
+  fill: var(--live);
+  stroke: #0a0c0f;
+  stroke-width: 1.5;
+}
+.explorer__leaders .is-on path {
+  stroke: var(--orange);
+  stroke-opacity: 1;
+}
+.explorer__leaders .is-on circle {
+  fill: var(--orange);
+}
+.explorer__label:hover,
+.explorer__label:focus-visible {
+  background: #1a4a66;
+}
+.explorer__label.is-on {
+  background: var(--orange);
+  box-shadow: none;
+  color: var(--charcoal);
+}
+.explorer__tools {
+  position: absolute;
+  inset: auto 12px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  pointer-events: none;
+}
+.explorer__tools > * {
+  pointer-events: auto;
+}
+.explorer__apart {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  background: var(--plate);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.explorer__apart input {
+  width: clamp(110px, 16vw, 200px);
+  accent-color: var(--orange);
+}
+.explorer__hint {
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  background: var(--plate);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.explorer__whole {
+  padding: 7px 14px;
+  border-radius: var(--radius);
+  background: var(--orange);
+  color: var(--charcoal);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+/* The drawing of an assembly */
+.drawing {
+  position: absolute;
+  inset: 0;
+  background: #0a0c0f;
+  touch-action: pan-y;
+}
+.drawing__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.drawing__wait {
+  position: absolute;
+  inset: 50% 0 auto;
+  margin: 0;
+  color: var(--ink-2);
+  text-align: center;
+}
+.drawing__zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  gap: 4px;
+}
+.drawing__zoom button {
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: var(--radius);
+  background: var(--plate);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 700;
+}
+.drawing__zoom button:hover {
+  background: var(--fill-hover);
+}
+
+/* ── Panel content ─────────────────────────────────────────────────────── */
+
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-bottom: 12px;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+.crumbs button {
+  padding: 4px 0;
+  color: var(--ink-2);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.crumbs [aria-current] {
+  color: var(--ink);
+  font-weight: 700;
+}
+.panel__title {
+  margin: 0;
+  font-size: calc(30px * var(--k));
+  line-height: 1;
+  text-transform: uppercase;
+}
+.panel__hint {
+  margin: 8px 0 16px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.often {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 0 16px;
+}
+.often__label {
+  margin-right: 4px;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.chip {
+  padding: 6px 11px 5px;
+  border-radius: 99px;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.chip:hover {
+  background: var(--fill-hover);
+}
+.chip.is-on {
+  background: var(--orange);
+  box-shadow: none;
+  color: var(--charcoal);
+}
+
+.areas,
+.hits-list,
+.assemblies ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.area {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 10px;
+  width: 100%;
+  padding: 11px 4px 10px;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+}
+.area__name {
+  font-weight: 700;
+}
+.area__hint {
+  grid-column: 1;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+.area .arrow {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  color: var(--ink-3);
+}
+.area:hover {
+  background: var(--fill);
+}
+
+.hits-list button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+}
+.hits-list button span {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+.hits-list button:hover {
+  background: var(--fill);
+}
+.hits-list__none {
+  padding: 12px 0;
+  color: var(--ink-3);
+}
+
+.assemblies + .assemblies {
+  margin-top: 18px;
+}
+.assemblies__group {
+  margin: 0 0 8px;
+  color: var(--accent-text, var(--orange-lit));
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.assemblies ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.assembly {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 8px 8px 10px;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--line);
+  text-align: left;
+}
+.assembly img {
+  width: 100%;
+  height: 116px;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  /* Black lines on white paper become light lines on black, the paper's colour included. */
+  background: #fff;
+  filter: invert(1) hue-rotate(180deg) brightness(0.9);
+}
+.assembly__name {
+  font-weight: 700;
+  line-height: 1.25;
+}
+.assembly__count {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+.assembly:hover {
+  background: var(--fill);
+}
+
+.partlist {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.partlist th {
+  padding: 6px 6px 6px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-align: left;
+  text-transform: uppercase;
+}
+.partlist td {
+  padding: 8px 6px 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: top;
+}
+.partlist tbody tr:not(.partlist__more) {
+  cursor: pointer;
+}
+.partlist tbody tr:not(.partlist__more):hover td {
+  background: var(--fill);
+}
+.partlist tr.is-on td {
+  background: rgba(246, 139, 31, 0.16);
+}
+.partlist__no {
+  width: 3.2em;
+  color: var(--ink-2);
+  font-weight: 700;
+}
+.partlist tr.is-on .partlist__no {
+  color: var(--orange-lit);
+}
+.partlist__pick {
+  display: block;
+  width: 100%;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.partlist__name {
+  display: block;
+  font-weight: 600;
+}
+.partlist__number {
+  display: block;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  letter-spacing: 0.02em;
+}
+.partlist__qty {
+  width: 2.6em;
+  text-align: right;
+}
+.partlist--plain td {
+  cursor: auto;
+}
+.partlist--plain .partlist__number {
+  display: table-cell;
+  font-size: var(--text-sm);
+}
+
+.partcard {
+  padding: 10px 2px 6px;
+}
+.partcard dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  margin: 0;
+}
+.partcard dl > div {
+  display: contents;
+}
+.partcard dt {
+  color: var(--ink-3);
+}
+.partcard dd {
+  margin: 0;
+  font-weight: 600;
+}
+.partcard__number {
+  font-size: var(--text-md);
+  letter-spacing: 0.03em;
+}
+.partcard__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.partcard__actions .button {
+  min-height: 40px;
+  padding: 8px 14px 7px;
+  font-size: var(--text-sm);
+}
+.parts__ask {
+  margin-top: 18px;
+}
+.parts__panel .button {
+  --button: var(--saw-gold);
+  --button-ink: #0a0524;
+}
+
+/* ── All parts, for reading and for search engines ─────────────────────── */
+
+.parts__all {
+  padding-block: clamp(28px, 5vh, 56px);
+}
+.all-area {
+  border-top: 1px solid var(--line);
+}
+.all-area:last-of-type {
+  border-bottom: 1px solid var(--line);
+}
+.all-area summary {
+  padding: 14px 0 12px;
+  font-size: calc(22px * var(--k));
+  font-weight: 800;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.all-assembly {
+  margin: 4px 0 22px;
+}
+.all-assembly h3 {
+  margin: 0 0 6px;
+  font-size: var(--text-md);
+}
+.all-assembly h3 small {
+  margin-left: 8px;
+  color: var(--ink-3);
+  font-weight: 600;
+}
+
+.parts__check {
+  padding-block: 8px clamp(24px, 4vh, 40px);
+}
+.parts__check .partlist {
+  max-width: 900px;
+  margin-top: 16px;
+}
+
+/* ── All machines ──────────────────────────────────────────────────────── */
+
+.parts__brand {
+  padding-block: 8px clamp(28px, 5vh, 48px);
+}
+.machines {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.machine-card {
+  display: grid;
+  gap: 4px;
+  height: 100%;
+  padding: 10px 12px 14px;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink);
+  text-decoration: none;
+}
+.machine-card img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  background: #eef0f1;
+}
+.machine-card__name {
+  margin-top: 6px;
+  font-size: calc(24px * var(--k));
+  text-transform: uppercase;
+}
+.machine-card__note {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+.machine-card:hover {
+  background: var(--fill);
+}
+
+/* ── My list ───────────────────────────────────────────────────────────── */
+
+.mylist-button {
+  position: fixed;
+  right: var(--gutter);
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 99px;
+  background: var(--orange);
+  color: var(--charcoal);
+  font-weight: 800;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+}
+.mylist-button b {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  border-radius: 99px;
+  background: var(--charcoal);
+  color: var(--orange);
+  font-size: var(--text-sm);
+}
+.mylist {
+  width: min(560px, calc(100% - 2 * var(--gutter)));
+  max-height: calc(100% - 40px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--charcoal);
+  color: var(--ink);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+.mylist::backdrop {
+  background: rgba(6, 8, 11, 0.7);
+}
+.mylist__window {
+  padding: 18px 20px 20px;
+}
+.mylist__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.mylist__head h2 {
+  margin: 0;
+  font-size: calc(28px * var(--k));
+  text-transform: uppercase;
+}
+.mylist__items {
+  margin: 12px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.mylist__items li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.mylist__name {
+  display: grid;
+  gap: 2px;
+}
+.mylist__name span {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+.mylist__qty {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.mylist__qty button {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 18px;
+  font-weight: 700;
+}
+.mylist__qty output {
+  min-width: 1.6em;
+  text-align: center;
+  font-weight: 700;
+}
+.mylist__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mylist .button {
+  --button: var(--saw-gold);
+  --button-ink: #0a0524;
+}
+
+.footer--parts {
+  padding-block: 28px 90px;
+  border-top: 1px solid var(--line);
+  background: var(--studio);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.footer--parts .footer__owner strong {
+  display: block;
+  color: var(--ink);
+}
+
+/* ── Phones and portrait tablets: the name, the machine, then the list ── */
+
+@media (max-width: 900px), (orientation: portrait) {
+  .parts__work {
+    display: block;
+    height: auto;
+    margin: 0 0 clamp(20px, 4vh, 40px);
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+  }
+  .parts__stage {
+    background: var(--studio);
+  }
+  .parts__head {
+    position: static;
+    max-width: none;
+    padding: clamp(16px, 3vh, 26px) var(--gutter) 4px;
+  }
+  .parts__title {
+    font-size: clamp(36px, 10.5vw, 60px);
+  }
+  .parts__tools {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 8px var(--gutter) 12px;
+  }
+  .parts__work[data-open='drawing'] .parts__head {
+    display: block;
+  }
+  .parts__work[data-area] .parts__head .parts__lede {
+    display: block;
+  }
+  .parts__work[data-open='drawing'] .parts__tools {
+    display: flex;
+  }
+  .parts__view {
+    position: relative;
+    height: clamp(300px, 56svh, 560px);
+    background: #0a0c0f;
+  }
+  .parts__panel {
+    overflow: visible;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+@media (max-width: 480px) {
+  .topbar--parts .ask__long {
+    display: none;
+  }
+  .topbar--parts .ask {
+    min-width: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+  .explorer__hint {
+    display: none;
+  }
+  .assemblies ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .machines {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

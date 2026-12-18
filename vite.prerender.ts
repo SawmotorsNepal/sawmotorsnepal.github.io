@@ -6,8 +6,12 @@ import { build, type Plugin, type ResolvedConfig, type Rolldown } from 'vite';
 
 /** Loaded right after the page, so fetch them alongside it instead of one after the other. */
 const STAGE = 'src/components/canvas/Experience.tsx';
+/** The spare parts pages: their app, needed to answer a tap, and their 3D machine. */
+const PARTS = 'src/components/parts/PartsApp.tsx';
+const EXPLORER = 'src/components/parts/ExplorerStage.tsx';
 const RIG = {
   crane: 'src/components/canvas/machines/crane/CraneRig.tsx',
+  truck: 'src/components/canvas/machines/truck/TruckRig.tsx',
   backhoe: 'src/components/canvas/machines/backhoe/BackhoeRig.tsx',
   compactor: 'src/components/canvas/machines/compactor/CompactorRig.tsx',
   tractor: 'src/components/canvas/machines/tractor/TractorRig.tsx',
@@ -20,6 +24,12 @@ const RIG = {
  */
 const SITE = process.env.SITE_URL?.replace(/\/$/, '');
 
+/** The last element of the first screen. */
+const expected = (page: { path: string; parts: boolean }) => {
+  if (page.parts) return page.path === '/parts/' ? 'parts' : 'finder';
+  return page.path === '/' ? 'story' : page.path.split('/').length > 3 ? 'chapter-2' : 'chapter-1';
+};
+
 const attribute = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 /**
@@ -29,7 +39,8 @@ const attribute = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;'
  *    with its own title, description and link preview;
  *  - the style sheet and the main typeface, inlined: one round trip less before the first
  *    paint, and no text in a fallback font;
- *  - preload hints for the 3D code of the page's machine, and on phones for its picture.
+ *  - preload hints for the 3D code of the page's machine, and on phones for its picture; on the
+ *    spare parts pages for their own app first.
  * Beside them it writes 404.html (a mistyped address shows the front page), robots.txt and,
  * if the web address is known, sitemap.xml.
  */
@@ -95,11 +106,14 @@ export function prerender(): Plugin {
       for (const page of list) {
         // React puts its own preload hints (the logos) in front of the markup; they belong in the head.
         const [, own = '', body] = page.html.match(/^((?:<link[^>]*>)*)([\s\S]*)$/)!;
-        // Low priority: the text, its typeface and the app itself come first.
-        // The front page starts its 3D code after the first screen (App.tsx). A hint here would
-        // only take bandwidth from the hero's pictures.
-        const hints = (page.path === '/' ? [] : chunksOf([STAGE, RIG[page.machine]]))
+        // Low priority: the text, its typeface and the app itself come first. The front page
+        // too: the loading screen (src/loader) waits for its 3D stage.
+        const app = page.parts ? chunksOf([PARTS]) : [];
+        const machine = page.path === '/parts/' ? [] : chunksOf(page.parts ? [EXPLORER, STAGE, RIG[page.machine]] : [STAGE, RIG[page.machine]]);
+        const hints = machine
+          .filter((name) => !app.includes(name))
           .map((name) => `<link rel="modulepreload" crossorigin fetchpriority="low" href="/${name}">`)
+          .concat(app.map((name) => `<link rel="modulepreload" crossorigin href="/${name}">`))
           .concat(page.stage ? [`<link rel="preload" as="image" fetchpriority="high" href="${page.stage.href}" media="${page.stage.media}">`] : [])
           .reverse()
           .join('\n    ');
@@ -114,7 +128,7 @@ export function prerender(): Plugin {
           `<meta property="og:image" content="${SITE ?? ''}${page.picture}" />`,
           `<meta name="twitter:card" content="summary_large_image" />`,
           // No picture of a half-read first screen: what comes after it has to be there first.
-          `<link rel="expect" href="#${page.path === '/' ? 'story' : page.path.split('/').length > 3 ? 'chapter-2' : 'chapter-1'}" blocking="render" />`,
+          `<link rel="expect" href="#${expected(page)}" blocking="render" />`,
           ...(SITE ? [`<link rel="canonical" href="${SITE}${page.path}" />`, `<meta property="og:url" content="${SITE}${page.path}" />`] : []),
           ...(SITE && page.path === '/' ? [`<script type="application/ld+json">${JSON.stringify(business(SITE)).replace(/</g, '\\u003c')}</script>`] : []),
         ].join('\n    ');

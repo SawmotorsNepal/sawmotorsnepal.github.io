@@ -1,11 +1,14 @@
+import type { CSSProperties } from 'react';
 import { BRANDS } from '../../data/brands';
 import { BRAND, cardMeta, fmt, headlineFigure, MACHINES, type MachineSpec } from '../../data/machines';
 import { openProduct, useBrand } from '../../lib/navigate';
 import { useExperienceStore } from '../../store/useExperienceStore';
 import { Arrow } from './icons';
+import { SearchButton } from './Search';
 
-const cardName = (m: MachineSpec) => (m.kind === 'tractor' ? m.type : fmt.name(m.name.replace(`${BRAND.name} `, '')));
+const cardName = (m: MachineSpec) => (m.kind === 'tractor' || m.kind === 'crane' ? m.type : fmt.name(m.name.replace(`${BRAND.name} `, '')));
 const cardKind = (m: MachineSpec) => {
+  if (m.kind === 'crane') return `${m.models.length} cranes, 4x4 pick & carry`;
   if (m.kind !== 'tractor') return m.title;
   const drives = [...new Set(m.models.flatMap((t) => Object.keys(t.drives)))];
   return `${m.models.length === 1 ? '1 tractor' : `${m.models.length} tractors`}, ${drives.length > 1 ? '2WD or 4WD' : drives[0].toUpperCase()}`;
@@ -26,7 +29,8 @@ export function IntroHero() {
         <p className="intro__proof">{brand.proof}</p>
       </div>
 
-      <div className="cards" role="group" aria-label="Choose a machine">
+      <SearchButton className="intro__search" />
+      <div className="cards" data-count={brand.order.length} style={{ '--count': brand.order.length } as CSSProperties} role="group" aria-label="Choose a machine">
         {brand.order.map((id) => {
           const m = MACHINES[id];
           const h = headlineFigure(m);

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Canvas, type RootState } from '@react-three/fiber';
 import { setConsoleFunction, WebGLRenderer, type WebGLRendererParameters } from 'three';
 import { Director } from './Director';
@@ -33,7 +33,8 @@ const inView = async () => {
   if (document.hidden) await new Promise((r) => document.addEventListener('visibilitychange', r, { once: true }));
 };
 
-export default function Experience() {
+/** `extra`: more for the scene, such as the controls of the spare parts pages. */
+export default function Experience({ extra }: { extra?: ReactNode } = {}) {
   // <Canvas> creates its renderer asynchronously, out of reach of an error boundary, so a
   // failure is carried into the next render.
   const [failure, setFailure] = useState<Error | null>(null);
@@ -150,6 +151,7 @@ export default function Experience() {
         </Suspense>
       )}
       <MachineSwitch />
+      {extra}
       <MarkerProjector />
       <Ground />
       {/* Shadow catcher for the key light (the floor itself is a custom shader). */}

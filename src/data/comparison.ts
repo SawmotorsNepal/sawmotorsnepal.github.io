@@ -2,7 +2,11 @@ import { grouped, tidy } from '../lib/text';
 import {
   boomHeights,
   boomReach,
+  engineName,
+  enginesOf,
   fmt,
+  luffingText,
+  trackText,
   type BackhoeSpec,
   type CompactorModelSpec,
   type CompactorSpec,
@@ -11,13 +15,15 @@ import {
   type DrumFigures,
   type DrumType,
   type FormaSpec,
+  type TruckCraneSpec,
 } from './machines';
 
 export interface CompareRow {
   group: string;
   label: string;
   /** Left out = the leaflet of that machine gives no figure. */
-  crane?: (m: CraneSpec) => string;
+  crane?: (m: CraneSpec) => string | undefined;
+  truck?: (m: TruckCraneSpec) => string;
   backhoe?: (m: BackhoeSpec) => string;
   compactor?: (m: CompactorSpec) => string;
 }
@@ -48,7 +54,7 @@ export const GROUP_NOTES: Partial<Record<string, string>> = {
 
 /** Every cell is derived from `machines.ts`; "—" means the leaflet gives no figure. */
 export const COMPARE_ROWS: CompareRow[] = [
-  { group: 'Capacity', label: 'Lifting capacity', crane: (m) => `${m.capacityT} T` },
+  { group: 'Capacity', label: 'Lifting capacity', crane: (m) => `${m.capacityT} T`, truck: (m) => `${m.capacityT} T` },
   {
     group: 'Capacity',
     label: 'Loader',
@@ -63,6 +69,7 @@ export const COMPARE_ROWS: CompareRow[] = [
     group: 'Capacity',
     label: 'Operating weight',
     crane: (m) => fmt.kg(m.operatingWeightKg),
+    truck: (m) => `${fmt.kg(m.operatingWeightKg)} · axles ${[m.axleLoadsKg.front1, m.axleLoadsKg.front2, m.axleLoadsKg.rear].map(grouped).join(' / ')} kg`,
     backhoe: (m) => fmt.kg(m.operatingWeightKg),
     compactor: (m) => `${drums(m, 'operatingWeightKg', ' kg')}\n${drumOrder(m)}`,
   },
@@ -119,14 +126,16 @@ export const COMPARE_ROWS: CompareRow[] = [
   {
     group: 'Engine',
     label: 'Engine',
-    crane: (m) => `${m.engine.make} ${m.engine.model} (${m.engine.emission})`,
+    crane: (m) => `${engineName(m.engine)} (${m.engine.emission})`,
+    truck: (m) => `${engineName(m.engine)} (${m.engine.emission})`,
     backhoe: (m) => m.engines.map((e) => `${e.make} ${e.model} (${e.emission})`).join(' / '),
     compactor: (m) => `${m.engine.make} ${m.engine.model} (${m.engine.emission})`,
   },
   {
     group: 'Engine',
     label: 'Power',
-    crane: (m) => fmt.power(m.engine),
+    crane: (m) => `${fmt.power(m.engine)}${m.engine.note ? ` (one line of the leaflet: ${m.engine.note.match(/at (\d+ HP[^.]*)\./)![1]})` : ''}`,
+    truck: (m) => fmt.power(m.engine),
     backhoe: (m) => m.engines.map((e) => fmt.power(e, 'rpm')).join(' / '),
     compactor: (m) => fmt.power(m.engine, 'rpm'),
   },
@@ -134,6 +143,7 @@ export const COMPARE_ROWS: CompareRow[] = [
     group: 'Engine',
     label: 'Cooling',
     crane: (m) => `${m.engine.cooling}, ${m.engine.cylinders}-cylinder`,
+    truck: () => 'Turbocharged and intercooled',
     backhoe: (m) => `${m.engines[0].cooling}, ${m.engines[0].cylinders}-cylinder`,
     compactor: (m) => `${m.engine.cooling}, ${m.engine.cylinders}-cylinder`,
   },
@@ -146,19 +156,22 @@ export const COMPARE_ROWS: CompareRow[] = [
     group: 'Drivetrain',
     label: 'Drive',
     crane: (m) => m.drive,
+    truck: (m) => m.drive,
     backhoe: (m) => m.drive,
     compactor: (m) => `${m.drive}. ${m.propulsion.axle}`,
   },
   {
     group: 'Drivetrain',
     label: 'Transmission',
-    crane: (m) => `${m.transmission.forwardSpeeds} F / ${m.transmission.reverseSpeeds} R synchromesh · Hi/Low · 2WD/4WD`,
+    crane: (m) => `${m.transmission.forwardSpeeds} F / ${m.transmission.reverseSpeeds} R synchromesh · Hi/Low${/2WD/.test(m.transmission.auxiliaryGearbox) ? ' · 2WD/4WD' : ''}`,
+    truck: (m) => `${m.transmission.forwardSpeeds} F / ${m.transmission.reverseSpeeds} R synchromesh with crawler gear`,
     backhoe: (m) => `${m.transmission.forwardSpeeds} F / ${m.transmission.reverseSpeeds} R synchro shuttle (Carraro) · torque converter`,
   },
   {
     group: 'Drivetrain',
     label: 'Steering',
     crane: (m) => `Articulated, ${m.steering.articulationDeg}° either side`,
+    truck: () => 'Both front axles',
     backhoe: (m) => m.steering.description,
     compactor: (m) => `${m.steering.description}, articulated ${m.steering.articulationDeg}° either side, oscillating ${m.steering.oscillationDeg}° either side`,
   },
@@ -173,6 +186,7 @@ export const COMPARE_ROWS: CompareRow[] = [
     group: 'Drivetrain',
     label: 'Top speed',
     crane: (m) => `${m.performance.topSpeedKmh} km/h`,
+    truck: (m) => `${m.topSpeedKmh} km/h`,
     backhoe: (m) => `${m.maxSpeedKmh} km/h`,
     compactor: (m) => m.propulsion.speed,
   },
@@ -186,6 +200,7 @@ export const COMPARE_ROWS: CompareRow[] = [
     group: 'Drivetrain',
     label: 'Brakes',
     crane: (m) => `${m.brakes.service}. ${m.brakes.parking}`,
+    truck: (m) => `${m.brakes.service}. ${m.brakes.parking}`,
     backhoe: (m) => `${m.brakes.service}. ${m.brakes.parking}`,
     compactor: (m) => `${m.brakes.service}. ${m.brakes.parking}`,
   },
@@ -193,19 +208,22 @@ export const COMPARE_ROWS: CompareRow[] = [
     group: 'Dimensions',
     label: 'Wheelbase',
     crane: (m) => fmt.mm(m.dimensions.wheelbaseMm),
+    truck: ({ dimensions: d }) => `${d.axlesMm.slice(1, 4).map(grouped).join(' + ')} mm from axle to axle`,
     backhoe: (m) => fmt.mm(m.dimensions.wheelbaseM * 1000),
     compactor: (m) => `${fmt.mm(m.dimensions.wheelbaseMm)} drum to axle`,
   },
   {
     group: 'Dimensions',
     label: 'Track',
-    crane: (m) => fmt.mm(m.dimensions.wheelTrackMm),
+    crane: trackText,
+    truck: (m) => `${fmt.mm(m.dimensions.trackFrontMm)} front / ${fmt.mm(m.dimensions.trackRearMm)} rear`,
     backhoe: (m) => `${fmt.mm(m.dimensions.trackFrontM * 1000)} F · ${fmt.mm(m.dimensions.trackRearM * 1000)} R`,
   },
   {
     group: 'Dimensions',
     label: 'Width',
     crane: (m) => `${m.dimensions.overallWidthM} m`,
+    truck: (m) => fmt.mm(m.dimensions.widthMm),
     backhoe: (m) => `${fmt.mm(m.dimensions.rearWidthMm)} · ${m.dimensions.widthOverBucketM.toFixed(2)} m over bucket`,
     compactor: (m) => `${fmt.mm(m.dimensions.overallWidthMm)} (${m.dimensions.sideOverhangMm} mm frame beside the drum)`,
   },
@@ -219,6 +237,8 @@ export const COMPARE_ROWS: CompareRow[] = [
   {
     group: 'Dimensions',
     label: 'Length & height',
+    crane: (m) => (m.dimensions.overallHeightM ? `${m.dimensions.overallHeightM} m high` : undefined),
+    truck: (m) => `${fmt.mm(m.dimensions.lengthMm)} long · ${fmt.mm(m.dimensions.heightMm)} high`,
     backhoe: (m) => `${m.dimensions.overallLengthM} m long · ${m.dimensions.overallHeightM} m high · ${m.dimensions.cabHeightM} m to top of cab`,
     compactor: (m) => `${models(m, (v) => grouped(v.lengthMm), ' mm')} long · ${fmt.mm(m.dimensions.heightOverCanopyMm)} over the canopy · ${fmt.mm(m.dimensions.heightMm)} without`,
   },
@@ -226,6 +246,7 @@ export const COMPARE_ROWS: CompareRow[] = [
     group: 'Dimensions',
     label: 'Tyres',
     crane: (m) => m.tyres.map((t) => `${t.size}${t.count ? ` (${t.count})` : ''}`).join(' · '),
+    truck: (m) => `${m.tyres[0].size} (${m.tyres[0].count} + ${m.spareTyres})`,
     backhoe: (m) => m.tyres.map((t) => t.size).join(' · '),
     compactor: (m) => m.tyres.map((t) => t.size).join(' · '),
   },
@@ -233,6 +254,7 @@ export const COMPARE_ROWS: CompareRow[] = [
     group: 'Working range',
     label: 'Max height',
     crane: boomHeights,
+    truck: (m) => `${Math.max(...m.boom.lengthsM)} m boom, plus up to ${Math.max(...m.jib.lengthsM)} m lattice jib`,
     backhoe: (m) =>
       `${dippers(m, 'maxWorkingHeightM')} working`,
   },
@@ -240,6 +262,7 @@ export const COMPARE_ROWS: CompareRow[] = [
     group: 'Working range',
     label: 'Max reach',
     crane: boomReach,
+    truck: (m) => `${Math.max(...m.table.rows.map(([r]) => r))} m radius on the load table`,
     backhoe: (m) =>
       `${dippers(m, 'reachGroundToSlewCentreM')} to slew centre · ${dippers(m, 'sideReachToCentreLineM')} to the side`,
   },
@@ -269,7 +292,7 @@ export const COMPARE_ROWS: CompareRow[] = [
   {
     group: 'Working range',
     label: 'Digging forces',
-    backhoe: (m) => `${fmt.kgf(m.loader.breakoutForceKgf)} loader breakout · ${fmt.kgf(m.excavator.dipperTearoutKgf)} dipper tearout (standard)`,
+    backhoe: (m) => `${fmt.kgf(m.loader.breakoutForceKgf)} loader breakout · ${fmt.kgf(m.excavator.dipperTearoutKgf)} dipper tearout (standard), ${fmt.kgf(m.excavator.tearoutExtendibleKgf)} with the extendible dipper`,
   },
   {
     group: 'Working range',
@@ -279,24 +302,40 @@ export const COMPARE_ROWS: CompareRow[] = [
   {
     group: 'Working range',
     label: 'Boom luffing',
-    crane: (m) => `${m.boom.luffMinDeg}° to +${m.boom.luffMaxDeg}°`,
+    crane: luffingText,
+    truck: (m) => `${m.boom.luffing.minDeg}° to +${m.boom.luffing.maxDeg}°`,
+  },
+  {
+    group: 'Working range',
+    label: 'Slewing',
+    crane: (m) => m.slewing?.range,
+    truck: (m) => `${m.slewing.range}, ${m.slewing.rpm.join(' to ')} RPM`,
+  },
+  {
+    group: 'Working range',
+    label: 'Outrigger base',
+    crane: (m) => m.slewing && `${m.slewing.baseM.width} m wide · ${m.slewing.baseM.front} m ahead, ${m.slewing.baseM.rear} m behind the slewing centre`,
+    truck: (m) => `${m.outriggers.baseM.width} × ${m.outriggers.baseM.length} m`,
   },
   {
     group: 'Working range',
     label: 'Hoist',
     crane: (m) =>
       `${m.hoist.lineSpeedMpm} m/min · ${m.hoist.ropeFalls} Ø${m.hoist.ropeDiaMm} mm${m.hoist.linePullT ? ` · ${m.hoist.linePullT} T line pull` : ''}`,
+    truck: (m) => `${m.hoist.lineSpeedMpm} m/min single line · Ø${m.hoist.ropeDiaMm} mm · ${m.hoist.hookBlock.toLowerCase()}`,
   },
   {
     group: 'Hydraulics',
     label: 'Hydraulics',
     crane: (m) => `${m.hydraulics.pump} · ${m.hydraulics.controlValve}`,
+    truck: (m) => m.hydraulics.pump,
     backhoe: (m) => `${m.hydraulics.mainPumpFlowLpm.join(' / ')} lpm · ${m.hydraulics.reliefPressureBar} bar relief`,
     compactor: (m) => `Travel and vibration: ${m.propulsion.travel.toLowerCase()} each. Steering: ${m.propulsion.steering.toLowerCase()}`,
   },
   {
     group: 'Hydraulics',
     label: 'Refill capacities',
+    truck: ({ refill: r }) => `Hydraulic tank ${r.hydraulicTankL} L · fuel tank ${r.fuelTankL} L`,
     backhoe: ({ refill: r }) =>
       `Hydraulic tank ${r.hydraulicTankL} L · fuel tank ${r.fuelTankL} L · engine oil ${r.engineOilL} L · transmission & torque converter ${r.transmissionAndTorqueConverterL} L · rear axle planetary gearbox ${r.rearAxlePlanetaryL} L · differential housing ${r.differentialHousingL} L`,
     compactor: ({ refill: r }) => `Hydraulic tank ${r.hydraulicTankL} L · fuel tank ${r.fuelTankL} L · sump ${r.sumpL} L · AdBlue ${r.adBlueL} L · coolant ${r.coolantL} L`,
@@ -311,7 +350,8 @@ export const COMPARE_ROWS: CompareRow[] = [
   {
     group: 'Other',
     label: 'Operator station',
-    crane: () => 'ROPS fully enclosed wide-view',
+    crane: (m) => m.cabin,
+    truck: (m) => `${m.operatorCabin}. ${m.driverCab}`,
     backhoe: (m) => `${m.cabinProtection} fully enclosed wide-view`,
     compactor: (m) => m.station.join(' · '),
   },
@@ -319,6 +359,7 @@ export const COMPARE_ROWS: CompareRow[] = [
     group: 'Equipment',
     label: 'Safety',
     crane: (m) => m.safety.join(' · '),
+    truck: (m) => m.safety.join(' · '),
   },
   {
     group: 'Equipment',
@@ -330,8 +371,56 @@ export const COMPARE_ROWS: CompareRow[] = [
     group: 'Equipment',
     label: 'Optional',
     crane: (m) => m.optionalEquipment.join(' · '),
+    truck: (m) => m.optionalEquipment.join(' · '),
     backhoe: (m) => m.optionalEquipment.join(' · '),
     compactor: (m) => m.optionalEquipment.join(' · '),
+  },
+];
+
+/** One line per machine for the view of the whole range: what it does, then the figures all of them have. */
+export const OVERVIEW: readonly { label: string; value: (m: FormaSpec) => string }[] = [
+  {
+    label: 'Work',
+    value: (m) => {
+      switch (m.kind) {
+        case 'crane':
+        case 'truck':
+          return `Lifts ${m.capacityT} T`;
+        case 'backhoe':
+          return `Digs ${m.dipper.standard.maxDigDepthM} m`;
+        case 'compactor':
+          return models(m, (v) => v.vibration.high.centrifugalKn, ' kN');
+      }
+    },
+  },
+  {
+    label: 'Weight',
+    value: (m) => (m.kind === 'compactor' ? models(m, (v) => grouped(v.drums.std.operatingWeightKg), ' kg') : fmt.kg(m.operatingWeightKg)),
+  },
+  {
+    label: 'Engine',
+    value: (m) =>
+      `${enginesOf(m)
+        .map((e) => e.powerHp)
+        .sort((a, b) => a - b)
+        .join(' / ')} HP`,
+  },
+  { label: 'Drive', value: (m) => (m.kind === 'compactor' ? 'Hydrostatic' : m.drive.split(' ')[0]) },
+  { label: 'Top speed', value: (m) => (m.kind === 'compactor' ? `${m.propulsion.speed.replace(/^.*[–-]/, '')}` : `${m.kind === 'crane' ? m.performance.topSpeedKmh : m.kind === 'truck' ? m.topSpeedKmh : m.maxSpeedKmh} km/h`) },
+  {
+    label: 'Reach up',
+    value: (m) => {
+      switch (m.kind) {
+        case 'crane':
+          return `${m.boom.variants[0].tipHeightM} m`;
+        case 'truck':
+          return `${Math.max(...m.boom.lengthsM)} m boom`;
+        case 'backhoe':
+          return `${m.dipper.standard.maxWorkingHeightM} m`;
+        case 'compactor':
+          return NA;
+      }
+    },
   },
 ];
 
@@ -341,6 +430,8 @@ function rawCell(row: CompareRow, m: FormaSpec): string {
   switch (m.kind) {
     case 'crane':
       return row.crane?.(m) ?? NA;
+    case 'truck':
+      return row.truck?.(m) ?? NA;
     case 'backhoe':
       return row.backhoe?.(m) ?? NA;
     case 'compactor':

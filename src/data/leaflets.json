@@ -1,0 +1,134 @@
+{
+  "ace-100": {
+    "bytes": 1439813,
+    "pages": 2,
+    "width": 326,
+    "height": 460
+  },
+  "ace-6500": {
+    "bytes": 1761248,
+    "pages": 2,
+    "width": 326,
+    "height": 460
+  },
+  "ace-7575": {
+    "bytes": 557838,
+    "pages": 2,
+    "width": 326,
+    "height": 460
+  },
+  "ace-9000": {
+    "bytes": 503901,
+    "pages": 2,
+    "width": 326,
+    "height": 460
+  },
+  "di-305-ng": {
+    "bytes": 1707604,
+    "pages": 2,
+    "width": 326,
+    "height": 460
+  },
+  "di-350-ng": {
+    "bytes": 947347,
+    "pages": 2,
+    "width": 326,
+    "height": 460
+  },
+  "di-450-ng": {
+    "bytes": 917574,
+    "pages": 2,
+    "width": 326,
+    "height": 460
+  },
+  "di-550-ng": {
+    "bytes": 1462953,
+    "pages": 2,
+    "width": 326,
+    "height": 460
+  },
+  "di-6565": {
+    "bytes": 846598,
+    "pages": 2,
+    "width": 326,
+    "height": 460
+  },
+  "di-7500": {
+    "bytes": 471026,
+    "pages": 2,
+    "width": 326,
+    "height": 460
+  },
+  "di-854-ng": {
+    "bytes": 1076471,
+    "pages": 2,
+    "width": 326,
+    "height": 460
+  },
+  "fbl-96-100": {
+    "bytes": 3303575,
+    "pages": 4,
+    "width": 326,
+    "height": 460
+  },
+  "fc-15": {
+    "bytes": 5462586,
+    "pages": 4,
+    "width": 460,
+    "height": 326
+  },
+  "fc-21": {
+    "bytes": 6590168,
+    "pages": 4,
+    "width": 460,
+    "height": 326
+  },
+  "fe-150": {
+    "bytes": 6151878,
+    "pages": 4,
+    "width": 326,
+    "height": 460
+  },
+  "fe-210": {
+    "bytes": 5485988,
+    "pages": 4,
+    "width": 326,
+    "height": 460
+  },
+  "fe-250": {
+    "bytes": 4868442,
+    "pages": 4,
+    "width": 326,
+    "height": 460
+  },
+  "fe-300": {
+    "bytes": 6393046,
+    "pages": 4,
+    "width": 326,
+    "height": 460
+  },
+  "fetc-800": {
+    "bytes": 6888696,
+    "pages": 6,
+    "width": 326,
+    "height": 460
+  },
+  "fex-360": {
+    "bytes": 8973342,
+    "pages": 2,
+    "width": 460,
+    "height": 235
+  },
+  "fsd-115-124": {
+    "bytes": 6728150,
+    "pages": 6,
+    "width": 460,
+    "height": 326
+  },
+  "veer-3000": {
+    "bytes": 1256216,
+    "pages": 2,
+    "width": 328,
+    "height": 460
+  }
+}

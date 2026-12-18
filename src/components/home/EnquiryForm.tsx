@@ -1,11 +1,7 @@
 import { useState, type ReactNode } from 'react';
+import { ALL_MODELS } from '../../data/categories';
 import { COMPANY, telHref, whatsApp } from '../../data/company';
-import { FORMA_ORDER, MACHINES } from '../../data/machines';
-import { machineName } from '../../data/routes';
-import { ALL_TRACTORS, productOfModel } from '../../data/tractors';
 import { PhoneIcon, WhatsAppIcon } from '../ui/icons';
-
-const MACHINE_NAMES = [...FORMA_ORDER.map((id) => MACHINES[id].name), ...ALL_TRACTORS.map((m) => machineName(productOfModel(m.id), m.id)), ...COMPANY.onRequest.map((m) => `FORMA ${m}`)];
 
 const FIELDS = { machine: 'Machine', site: 'Site', note: 'Details', name: 'Name', phone: 'Phone' } as const;
 type Field = keyof typeof FIELDS;
@@ -50,8 +46,8 @@ export function EnquiryForm({ need, onNeed }: { need: string; onNeed: (need: str
           <Label text="Machine or model">
             <input list="machine-names" value={values.machine} onChange={set('machine')} placeholder="ACE DI 450 NG" />
             <datalist id="machine-names">
-              {MACHINE_NAMES.map((n) => (
-                <option key={n} value={n} />
+              {ALL_MODELS.map(({ name, note }) => (
+                <option key={name} value={name} label={note} />
               ))}
             </datalist>
           </Label>

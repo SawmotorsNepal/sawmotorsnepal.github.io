@@ -1,8 +1,10 @@
+import { useEffect, useRef } from 'react';
 import { COMPANY, telHref, whatsApp } from '../../data/company';
 import { HERO } from '../../data/homeStory';
 import { follow } from '../../lib/navigate';
 import { Arrow, PhoneIcon, WhatsAppIcon } from '../ui/icons';
 import { Logo } from '../ui/Logo';
+import { SearchButton } from '../ui/Search';
 import { SawLogo } from '../ui/SawLogo';
 import { LoopPicture } from './LoopPicture';
 
@@ -12,16 +14,29 @@ import { LoopPicture } from './LoopPicture';
  * the app has started.
  */
 export function HomeHero() {
+  const name = useRef<HTMLHeadingElement>(null);
+  // The logo puts itself together as the hero comes into view. Under the loading screen
+  // (src/loader) that is when the curtain has lifted off it, a little after it starts to rise.
+  useEffect(() => {
+    if ('loading' in document.documentElement.dataset) name.current?.style.setProperty('--lead', '0.55s');
+  }, []);
   return (
     <section className="hero on-saw" aria-labelledby="hero-title">
       <Side brand="forma" />
       <div className="hero__plate">
-        <h1 id="hero-title" className="hero__name">
-          <SawLogo className="hero__logo" />
+        <SearchButton className="hero__search" />
+        <h1 ref={name} id="hero-title" className="hero__name">
+          <SawLogo className="hero__logo" assemble />
         </h1>
         <p className="hero__motto t-display">{COMPANY.motto}</p>
         <p className="hero__lede">{COMPANY.headline}</p>
-        <p className="hero__role">Sales, spare parts, service and repair, and rental.</p>
+        <p className="hero__role">
+          Sales,{' '}
+          <a className="hero__parts" {...follow({ page: 'parts' })}>
+            spare parts
+          </a>
+          , service and repair, and rental.
+        </p>
         <div className="hero__actions">
           <a className="button" href={whatsApp(`Hello ${COMPANY.name},`)} target="_blank" rel="noopener noreferrer">
             <WhatsAppIcon />

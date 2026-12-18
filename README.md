@@ -1,9 +1,10 @@
 # SAW Motors — website
 
-Website of **SAW Motors**, the authorised partner for ACE Tractors and FORMA in Nepal: a front page with the company's story, and interactive 3D pages for 14 machines.
+Website of **SAW Motors**, the authorised partner for ACE Tractors and FORMA in Nepal: a front page with the company's story, interactive 3D pages for 22 machines, their PDF leaflets, a search, and spare parts pages.
 
-- **FORMA:** FC-15 and FC-21 cranes, FBL 96 / FBL 100 backhoe loader, FSD 115 / FSD 124 soil compactor
-- **ACE:** ten tractors from 26 to 98 HP, in four power classes
+- **FORMA:** mobile cranes FC-15, FC-21, FE 150, FE 210, FE 250, FE 300 and FEX 360; truck mounted crane FETC 800; FBL 96 / FBL 100 backhoe loader; FSD 115 / FSD 124 soil compactor
+- **ACE:** twelve tractors from 26 to 98 HP, in four power classes
+- **Spare parts:** a page per machine (`/parts/…`): the machine in 3D, taken apart by areas; for six ACE tractors every part of ACE's catalogue with its drawing; prices and stock from SAW Motors' own list in Google Sheets
 
 React 19 · TypeScript · Vite · three.js · React Three Fiber · drei · custom GLSL · GSAP ScrollTrigger · Zustand.
 
@@ -17,7 +18,7 @@ npm run dev
 npm run build
 ```
 
-`npm run typecheck` runs `tsc --noEmit`. The dev server runs on http://localhost:5173. `npm run build` also renders all 17 pages to HTML (`vite.prerender.ts`), so deploy the whole `dist/` folder to the root of a domain.
+`npm run typecheck` runs `tsc --noEmit`. The dev server runs on http://localhost:5173. `npm run build` also renders all 48 pages to HTML (`vite.prerender.ts`): front page, two brand pages, 22 machine pages and 23 spare parts pages. Deploy the whole `dist/` folder to the root of a domain.
 
 ### Publishing
 
@@ -49,8 +50,12 @@ src/
 ├─ data/
 │  ├─ company.ts           ← every fact about SAW Motors: contacts, offices, hours, services
 │  ├─ homeStory.ts         ← front page: hero machines, story texts and what the 3D stage plays
-│  ├─ brands.ts, routes.ts ← FORMA | ACE, the 17 addresses with their titles
-│  ├─ tractors.ts          ← ACE dataset: ten models, 2WD and 4WD
+│  ├─ brands.ts, routes.ts ← FORMA | ACE, the 48 addresses with their titles
+│  ├─ categories.ts        ← which machine belongs to which category, once (top bar, form, search, parts)
+│  ├─ leaflets.ts, leaflets.json ← the PDF leaflet of every machine (see §11)
+│  ├─ searchIndex.ts, thumbs.ts  ← what the search finds, built from the data (see §12)
+│  ├─ parts/               ← spare parts: catalogue.ts + ng.json (ACE's catalogue), areas.ts, partsSearch.ts, sheet.ts (price list), see §13–15
+│  ├─ tractors.ts          ← ACE dataset: twelve models, 2WD and 4WD
 │  ├─ tractorChapters.ts, tractorComparison.ts ← tractor texts, table rows, "what changes"
 │  ├─ engineScenes.ts      ← the four scenes of Chapter 2 and their numbered stations
 │  ├─ machines.ts          ← FORMA dataset, typed and verified; registry of all products
@@ -102,17 +107,25 @@ src/
 │  │     ├─ crane/      CraneRig, CraneBody, CraneAttachments, craneLayout, craneChoreography
 │  │     ├─ backhoe/    BackhoeRig, BackhoeBody, BackhoeTools, layout, linkage, backhoeChoreography
 │  │     ├─ compactor/  CompactorRig, CompactorBody, compactorLayout, compactorChoreography
+│  │     ├─ truck/      TruckRig, TruckBody, truckLayout, truckChoreography (FETC 800)
 │  │     └─ tractor/    TractorRig, TractorBody, hood, TractorImplements, tractorLayout, turning, tractorChoreography
+│  │  └─ explorer/         ← spare parts pages: the machine merged by areas, taken apart, labels (see §13)
 │  ├─ home/                ← front page: HomeHero, HomeStory, HomeCompany, LoopPicture, LocationMap, EnquiryForm
+│  ├─ parts/               ← spare parts pages: PartsApp, MachineParts, DrawingView, ExplorerStage, MyList, usePrices
 │  ├─ scroll/              ← ScrollController (machine pages, Chapter-1 reset), HomeScroll (front page)
-│  └─ ui/                  ← TopBar, BrandTabs, ProductSwitcher, SawLogo, Contact, TractorPanel, TractorRange, TractorSilhouette, CompareTable, ChapterRail, ChapterPanels, ChapterSix, StagePicture, TelemetryHUD,
+│  └─ ui/                  ← TopBar, MainNav, ProductSwitcher, SawLogo, Contact, TractorPanel, TractorRange, TractorSilhouette, CompareTable, ChapterRail, ChapterPanels, ChapterSix, StagePicture, TelemetryHUD,
 │                            Logo, EngineMarkers, EnginePanels, SceneTabs, LoadChartTable, DipperPanel, CompactionPanel, AttachmentToggles, SpecComparison, ExportMap
 ├─ assets/fonts/            ← Archivo variable font in two files (page characters, accented letters) + its OFL licence
 └─ styles/
    ├─ theme.css             ← font, type voices, colour roles, the four grounds
    ├─ global.css            ← shell, intro, chapter panels, HUD, the two layouts
    ├─ sheet.css             ← Chapter 6: spec sheet, tractor range, export map, contacts, footer
-   └─ home.css              ← front page
+   ├─ home.css              ← front page
+   ├─ search.css            ← the search window
+   └─ parts.css             ← spare parts pages
+tools/                     ← Python, not part of the website build
+├─ leaflets.py             ← puts a PDF leaflet on the site (see §11)
+└─ parts/                  ← catalogue.py reads a parts catalogue, make_workbook.py writes the price list (see §14–15)
 ```
 
 ---
@@ -352,12 +365,78 @@ The coloured bands between the scenes cover the whole screen while the machine c
 
 ## 10. Tractors
 
-- **One rig for ten models.** `tractorLayout.ts` gives every model and drive its published length, wheelbase, height, width, track and tyre sizes. `look` in `tractors.ts` says how the cover photo dresses it: colour, open seat, canopy or cabin, mudguards, weights. The side views in Chapter 6 are drawn from the same layout, to one scale.
+- **One rig for twelve models.** `tractorLayout.ts` gives every model and drive its published length, wheelbase, height, width, track and tyre sizes. `look` in `tractors.ts` says how the cover photo dresses it: colour, open seat, canopy or cabin, mudguards, weights. The side views in Chapter 6 are drawn from the same layout, to one scale.
 - **Sides.** x points forward, y up, and **+z is the right side**. The exhaust, the mirror and the lift levers stand on the right, the injection pump and the filters on the left, as on the covers.
 - **Bodywork** follows the photos. `hood.ts` describes the hood as a curved surface; everything that lies on it (graphics, straps, the face of the VEER 3000) asks it for points. The graphics are traced from the ACE 7575 cover (`drawHoodSide`); the ACE 100 has its own (`drawHood100`).
 - **Wheels** (`tractorWheels.ts`, `AgriWheel.tsx`). Lugged tyres have a direction: the noses of the bars touch the ground first, so the left and the right tyre are mirror images. The sidewall carries the size code of the chosen version. Rear wheel weights turn with the wheel.
 - **Steering and turning circle** (`turning.ts`). The front wheels turn about their king pins, and their axles point at the centre of the circle. The angle follows from the published diameter, so it is never typed by hand: `steer` in `tractorChoreography.ts` is a **share of the full lock, −1 to +1, not degrees**. In Chapter 4 the tractor drives once around its circle to the left, and every wheel rolls the length of its own path. The ACE 9000 leaflet only gives the circle with one braked wheel. The VEER 3000 and the DI 7500 have no confirmed circle, so they stand still and only show the steering.
 - **Missing figures stay missing.** A value that the leaflet does not print is left out of `tractors.ts` and shows as a dash; the table in Chapter 6 drops a row that none of the chosen models can fill. The header of `tractors.ts` lists the decisions that cannot be seen from the figures.
 - **"What changes" and "Differences only"** compare by meaning (`sameFigure` in `tractorComparison.ts`): "7.50-16" and "7.50x16" count as the same tyre. The page still shows each figure as its leaflet prints it.
-- **Engine.** `EngineBay` runs with three or four cylinders, with or without a turbocharger. Its layout is illustrative.
+- **Engine.** `EngineBay` runs with two, three or four cylinders, with or without a turbocharger. Its layout is illustrative. The DI 305 NG and DI 854 NG follow their Hindi leaflets (09/21); `tractorLayout.ts` gives them their own light bodywork (`LIGHT_NG`).
 - **After a change to a machine, look at the movement too.** Still pictures once hid front wheels that spun several full turns. Scroll slowly through Chapters 2 to 4, and watch the wheels against the hood and the mudguards at full lock.
+
+## 11. Leaflets (PDF downloads)
+
+Every machine page has a "Leaflet" section near its end (cover, size, **Download PDF**, **Send by WhatsApp**) and a small link in Chapter 1. With tractors and cranes it follows the chosen model. The files are the manufacturers' leaflets, unchanged.
+
+**Add or replace a leaflet:**
+
+```powershell
+python tools/leaflets.py fe-250 "C:\path\to\FE 250.pdf"
+```
+
+The first word is the last part of the machine's address (`/forma/fe-250/` → `fe-250`). The script copies the file to `public/leaflets/`, draws its cover into `src/assets/leaflets/` and writes size and pages into `src/data/leaflets.json`. A leaflet in another language than English is named in `LANGUAGE` in `leaflets.ts`. The PDFs are only fetched on a click, so their size does not slow the pages.
+
+## 12. Search
+
+The search field of the top bar (a magnifier on phones) opens one window (`components/ui/Search.tsx`). It finds machines by any spelling (`fc15`, `FC-15`), typing errors, everyday words ("JCB", "roller", "hydra") and Nepali words, by power, capacity, tyre size and cylinders, and leaflets and services. `searchIndex.ts` builds the entries from the data, so no figure is typed twice; add words in `SYNONYMS`.
+
+Parts are found by name or by any piece of the part number (`partsSearch.ts`). The catalogue is only loaded with the first search. `EVERYDAY` turns what customers say into the catalogue's words: "clutch plate" finds the clutch linings and friction plates of the clutch, "self motor" the starter motor. Add such pairs there, with the area where the part sits.
+
+## 13. Spare parts pages
+
+`/parts/` lists every machine; `/parts/<machine>/` is its page, for example `/parts/di-550-ng/` or `/parts/fc-21/`. They are an app of their own (`components/parts/PartsApp.tsx`, started from `main.tsx`), prerendered like every page, so every part number stands in the HTML for search engines. The address keeps the place: `/parts/di-550-ng/#engine/crank-case/4` opens the crank case drawing with part 4 chosen, so a link can be sent to a customer, and Back goes back one step.
+
+Visitors reach them from the main menu of every top bar, FORMA | ACE | SPARE PARTS (`components/ui/MainNav.tsx`; it says "PARTS" where room is short), from "spare parts" in the front page's first screen and its services, from the leaflet section of every machine page, and from the search.
+
+- **Layer 1, the machine.** The pieces fly together into the finished machine; dragging turns it, the slider takes it apart, and the areas carry their names. A tap on an area (on the machine or in the list) brings it out of the machine, while the rest turns to blue glass. The rigs name their areas with `userData={piece('engine:block')}` on a group (`canvas/explorer/piece.ts`): everything below belongs to that area, down to the next named group. `explorer.ts` merges the rig by piece and material once; on the machine pages the names are ignored. The areas of each kind of machine are listed in `data/parts/areas.ts`; `ALIAS` maps the names that all rigs share (the engine bay says `gearbox`) to the area of that machine (a crane's `transmission`).
+- **Layer 2, the drawing.** For the six tractors of ACE's catalogue (DI 305 NG, DI 854 NG, DI 350 NG, DI 450 NG, DI 550 NG, DI 6565) an assembly opens ACE's drawing in the look of the site (`DrawingView.tsx`): its parts slide into place, and a part chosen in the drawing or in the list lights up orange with its pointer. Zoom with the buttons, two fingers or Ctrl and the wheel. The 2WD / 4WD switch shows the parts of that drive; the 3D tractor follows it.
+- **Similar names.** DI 305 NG has 2 cylinders, DI 350 NG 3; wherever both can stand together the page says so, and each shows only its own parts.
+- **Asking.** Every part has "Ask for this part" (WhatsApp with name, number and place) and "Add to my list"; the list sends several parts in one message. Without a price the page says "Ask for the price". Areas without drawings (the FORMA machines for now) have "Ask for a part in this area".
+
+## 14. Price list (Google Sheets)
+
+SAW Motors keeps prices, stock and changed names in one workbook, and the parts pages read it live (`data/parts/sheet.ts`, `components/parts/usePrices.ts`). The last list read is kept in the visitor's browser, so prices still show when Google cannot be reached.
+
+**Make the workbook** (once, or again after a new catalogue):
+
+```powershell
+python tools/parts/make_workbook.py
+```
+
+It writes `tools/parts/out/SAW Motors parts price list.xlsx` (not kept in git): the tab **ACE parts** with every part number of the catalogue, name, tractors and area; **FORMA parts**, empty; and **Help**, which explains everything to the staff. Upload it to the company's Google Drive, open it with Google Sheets, then *File → Share → Publish to web*, once for the tab "ACE parts" and once for "FORMA parts", each as *Comma-separated values (.csv)*. Paste the two links into `SHEET_LINKS` in `src/data/parts/sheet.ts` and publish the site once. From then on a change in the sheet shows on the site within about five minutes, without a new build.
+
+| Column | Use |
+|---|---|
+| Catalogue number | Grey, never changed: it connects the row with the drawing |
+| New part number | Where ACE or FORMA replaced a number, or the number of a new part |
+| Part name, Price (Rs.), In stock, Note | Free to change; the page follows |
+| Machines, Area | Filled in for the catalogue; needed for new parts (drop-down lists) |
+| Hide | `x` takes a part off the page |
+
+A row without a catalogue number is a part of SAW Motors' own: it appears in its area under "Also from SAW Motors". `/parts/?check` lists the rows the site could not read, with their row numbers. The published tabs can be read by anyone: selling prices only, never purchase prices.
+
+## 15. Parts catalogues
+
+`tools/parts/catalogue.py` turns ACE's catalogue of the NG tractors (PDF) into `src/data/parts/ng.json` and the drawings in `public/parts/ng/` (picture without printed numbers, outlines of the parts, where each number points, and a small picture for the lists):
+
+```powershell
+python tools/parts/catalogue.py "C:\path\to\catalogue.pdf"            # tables and drawings, about 10 minutes
+python tools/parts/catalogue.py "C:\path\to\catalogue.pdf" --tables   # only the tables, seconds
+python tools/parts/catalogue.py --thumbnails                            # only the small pictures
+```
+
+What the PDF does not say is written by hand beside the script: `assemblies.json` gives each assembly its name, area and version (single or dual clutch, 2WD or 4WD axle, lift for 1,200 or 1,800 kg) and corrects printing errors; `labels.json` holds the numbers of the drawings that are pictures, read by eye. `names.py` writes the names in sentence case. The catalogue's own slips are corrected only where the catalogue itself proves them (3.10 printed as "3.1" right after 3.9); everything else stays as printed, and unclear part numbers say "please ask us".
+
+A **FORMA catalogue** needs the same: a reading of its tables and drawings, its column order and an `assemblies.json` of its own. Until then FORMA parts come from the price list.
+

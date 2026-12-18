@@ -95,41 +95,36 @@
   vertical-align: top;
   overflow-wrap: break-word;
 }
-/* The compactor lists two models with three drums each, the cranes one figure. */
-.compare--forma .compare__table thead th {
-  width: 18.5%;
+/* As many equal columns as there are models left by the filters. No percentage in the clamp: in
+   a table cell, browsers then ignore the whole width. */
+.compare .compare__table thead th:first-child {
+  width: clamp(120px, 13vw, 190px);
 }
-.compare--forma .compare__table thead th:first-child {
-  width: 13%;
-}
-.compare--forma .compare__table thead th:nth-child(4) {
-  width: 24%;
-}
-.compare--forma .compare__table thead th:nth-child(5) {
-  width: 26%;
-}
-/* Tractors: as many equal columns as there are models left by the filters */
-.compare--ace .compare__table thead th:first-child {
-  width: clamp(120px, 15%, 190px);
-}
-.compare--ace[data-columns='1'] .compare__table {
+.compare[data-columns='1'] .compare__table {
   max-width: 720px;
 }
-.compare--ace[data-columns='1'] .compare__table thead th:first-child {
+.compare[data-columns='1'] .compare__table thead th:first-child {
   width: 34%;
 }
-.compare--ace:is([data-columns='7'], [data-columns='8'], [data-columns='9'], [data-columns='10']) .compare__table {
+.compare:is([data-columns='7'], [data-columns='8'], [data-columns='9'], [data-columns='10'], [data-columns='11'], [data-columns='12']) .compare__table {
   font-size: calc(12.5px * var(--k));
   line-height: 1.35;
 }
-.compare--ace:is([data-columns='7'], [data-columns='8'], [data-columns='9'], [data-columns='10']) :is(td, thead th:not(:first-child)) {
+.compare:is([data-columns='7'], [data-columns='8'], [data-columns='9'], [data-columns='10'], [data-columns='11'], [data-columns='12']) :is(td, thead th:not(:first-child)) {
   padding-inline: 7px 5px;
 }
+/* Eleven and more: narrower letters, so that "Turbocharged" keeps on one line. */
+.compare:is([data-columns='11'], [data-columns='12']) .compare__table {
+  font-stretch: 80%;
+}
+.compare:is([data-columns='11'], [data-columns='12']) .compare__table thead th:first-child {
+  width: clamp(96px, 8.4vw, 130px);
+}
 /* Narrow columns: the model stands right above, so the link is short. */
-.compare--ace:is([data-columns='5'], [data-columns='6'], [data-columns='7'], [data-columns='8'], [data-columns='9'], [data-columns='10']) .compare__cta span {
+.compare:not([data-columns='1'], [data-columns='2'], [data-columns='3'], [data-columns='4']) .compare__cta span {
   display: none;
 }
-.compare--ace:is([data-columns='7'], [data-columns='8'], [data-columns='9'], [data-columns='10']) .compare__model {
+.compare:is([data-columns='7'], [data-columns='8'], [data-columns='9'], [data-columns='10'], [data-columns='11'], [data-columns='12']) .compare__model {
   font-size: clamp(17px, 1.6vw, 25px);
 }
 .compare__table :is(td, thead th:not(:first-child)) {
@@ -241,18 +236,18 @@
   }
 }
 
-/* Ten tractors on a tablet: the table keeps its size and scrolls sideways. */
+/* Many machines on a tablet: the table keeps its size and scrolls sideways. */
 @media (min-width: 761px) and (max-width: 1180px) {
-  .compare--ace:is([data-columns='5'], [data-columns='6'], [data-columns='7'], [data-columns='8'], [data-columns='9'], [data-columns='10']) {
+  .compare:not([data-columns='1'], [data-columns='2'], [data-columns='3'], [data-columns='4']) {
     overflow-x: auto;
   }
-  .compare--ace:is([data-columns='5'], [data-columns='6'], [data-columns='7'], [data-columns='8'], [data-columns='9'], [data-columns='10']) .compare__table {
+  .compare:not([data-columns='1'], [data-columns='2'], [data-columns='3'], [data-columns='4']) .compare__table {
     width: max(100%, calc(var(--columns) * 124px + 130px));
   }
-  .compare--ace:is([data-columns='5'], [data-columns='6'], [data-columns='7'], [data-columns='8'], [data-columns='9'], [data-columns='10']) thead th {
+  .compare:not([data-columns='1'], [data-columns='2'], [data-columns='3'], [data-columns='4']) thead th {
     top: 0;
   }
-  .compare--ace .compare__table tbody th {
+  .compare .compare__table tbody th {
     position: sticky;
     left: 0;
     z-index: 1;
@@ -342,14 +337,15 @@
   }
   .compare__table tbody td {
     display: grid;
-    grid-template-columns: 54px minmax(0, 1fr);
-    gap: 10px;
+    grid-template-columns: 4.4em minmax(0, 1fr);
+    gap: 8px;
     padding: 4px 8px;
     border-radius: var(--radius-sm);
   }
   .compare__table tbody td::before {
     content: attr(data-model);
     font-weight: 500;
+    white-space: nowrap;
     color: var(--ink-3);
   }
   .compare__table td.is-active::before {
@@ -358,18 +354,18 @@
   }
 
   /* ── two or three machines: columns under their names, which follow the reader ── */
-  .compare--ace:is([data-columns='2'], [data-columns='3']) .compare__table thead {
+  .compare:is([data-columns='2'], [data-columns='3']) .compare__table thead {
     display: block;
     position: sticky;
     top: var(--topbar-h);
     z-index: 2;
   }
-  .compare--ace:is([data-columns='2'], [data-columns='3']) :is(thead tr, tbody tr:not(.compare__group, [data-folded])) {
+  .compare:is([data-columns='2'], [data-columns='3']) :is(thead tr, tbody tr:not(.compare__group, [data-folded])) {
     display: grid;
     grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
     column-gap: 6px;
   }
-  .compare--ace:is([data-columns='2'], [data-columns='3']) thead tr {
+  .compare:is([data-columns='2'], [data-columns='3']) thead tr {
     border-bottom: 2px solid var(--ink);
     background: var(--ground);
   }
@@ -395,38 +391,167 @@
     font-size: 13px;
     text-align: left;
   }
-  .compare--ace:is([data-columns='2'], [data-columns='3']) tbody th {
+  .compare:is([data-columns='2'], [data-columns='3']) tbody th {
     grid-column: 1 / -1;
     padding-left: 8px;
   }
-  .compare--ace:is([data-columns='2'], [data-columns='3']) tbody td {
+  .compare:is([data-columns='2'], [data-columns='3']) tbody td {
     display: block;
     padding: 5px 8px;
     font-size: 14px;
     line-height: 1.35;
   }
-  .compare--ace:is([data-columns='2'], [data-columns='3']) tbody td::before {
+  .compare:is([data-columns='2'], [data-columns='3']) tbody td::before {
     content: none;
   }
 
   /* ── one machine: label and figure side by side ── */
-  .compare--ace[data-columns='1'] tbody tr:not(.compare__group, [data-folded]) {
+  .compare[data-columns='1'] tbody tr:not(.compare__group, [data-folded]) {
     display: grid;
     grid-template-columns: 40% minmax(0, 1fr);
     gap: 12px;
     padding: 10px 0;
   }
-  .compare--ace[data-columns='1'] tbody tr:not(.compare__group) th {
+  .compare[data-columns='1'] tbody tr:not(.compare__group) th {
     margin: 0;
     font-weight: 500;
   }
-  .compare--ace[data-columns='1'] tbody td {
+  .compare[data-columns='1'] tbody td {
     display: block;
     padding: 0;
     background: none;
   }
-  .compare--ace[data-columns='1'] tbody td::before {
+  .compare[data-columns='1'] tbody td::before {
     content: none;
+  }
+}
+
+/* ── All machines at a glance: one line each ───────────────────────────── */
+
+.overview {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-md);
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.overview :is(th, td) {
+  padding: 13px 14px 13px 0;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+  vertical-align: middle;
+  font-weight: 500;
+}
+.overview thead th {
+  padding-block: 0 8px;
+  border-bottom: 2px solid var(--ink);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+.overview tbody th {
+  width: 25%;
+}
+.overview__name {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  color: inherit;
+  text-decoration: none;
+}
+.overview__name img {
+  width: 84px;
+  height: 56px;
+  object-fit: contain;
+}
+.overview__name b {
+  display: block;
+  font-size: clamp(20px, 1.9vw, 27px);
+  line-height: 1.05;
+}
+.overview__name small {
+  display: block;
+  margin-top: 3px;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.overview tbody tr {
+  transition: background-color 0.2s;
+}
+.overview tbody tr:hover {
+  background: var(--fill);
+}
+.overview tbody tr:hover b {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.overview tr.is-active {
+  background: #fdecd6;
+}
+.overview tr.is-active :is(th, td):first-child {
+  box-shadow: inset 5px 0 0 var(--orange);
+  padding-left: 14px;
+}
+@media (max-width: 1000px) {
+  .overview {
+    font-size: calc(13.5px * var(--k));
+  }
+  .overview :is(th, td) {
+    padding-right: 10px;
+  }
+  .overview__name {
+    grid-template-columns: 62px minmax(0, 1fr);
+    gap: 10px;
+  }
+  .overview__name img {
+    width: 62px;
+    height: 42px;
+  }
+}
+/* Phones: picture and name on the left, the two figures that matter most beside them. */
+@media (max-width: 760px) {
+  .overview,
+  .overview tbody {
+    display: block;
+  }
+  .overview thead {
+    display: none;
+  }
+  .overview tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    align-items: center;
+    padding: 10px 10px 10px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .overview tbody :is(th, td) {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+  .overview tbody th {
+    grid-row: span 2;
+  }
+  .overview tbody td:nth-child(2) {
+    align-self: end;
+    font-weight: 700;
+    text-align: right;
+  }
+  .overview tbody td:nth-child(4) {
+    grid-column: 2;
+    align-self: start;
+    color: var(--ink-2);
+    text-align: right;
+  }
+  .overview tbody td:nth-child(n + 3):not(:nth-child(4)) {
+    display: none;
+  }
+  .overview tr.is-active :is(th, td):first-child {
+    padding-left: 12px;
   }
 }
 
@@ -459,6 +584,14 @@
 }
 .range__list:is([data-count='1'], [data-count='2'], [data-count='3'], [data-count='6']) {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.range__list[data-count='12'] {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+@media (max-width: 1240px) {
+  .range__list:is([data-count='9'], [data-count='12']) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 .range__item {
   display: grid;
@@ -579,6 +712,122 @@
   .range__filters .seg__btn {
     padding-inline: 8px;
     font-size: 13px;
+  }
+}
+
+/* ── The machine's PDF leaflet ─────────────────────────────────────────── */
+
+.leaflet {
+  position: relative;
+  padding-block: clamp(44px, 8vh, 92px);
+  background: var(--studio);
+  overflow: hidden;
+}
+.leaflet .band__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 80px);
+}
+/* The cover lies on the ground like a printed sheet, the next one under it. */
+.leaflet__cover {
+  position: relative;
+  justify-self: center;
+  width: max-content;
+  max-width: 100%;
+  border-radius: 2px;
+}
+.leaflet__cover::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background: #cfd3d5;
+  transform: rotate(3.2deg) translate(7px, 5px);
+}
+.leaflet__cover img {
+  position: relative;
+  display: block;
+  /* The longer side has the same length on every leaflet, upright or lying, before it has loaded. */
+  width: calc(min(330px * var(--k), 62vh) * min(1, var(--ratio)));
+  height: auto;
+  aspect-ratio: var(--ratio);
+  border-radius: 2px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+  transform: rotate(-1.6deg);
+  transition: transform 0.5s var(--ease);
+}
+.leaflet__cover:hover img {
+  transform: rotate(0deg) translateY(-5px);
+}
+.leaflet__title {
+  margin: 0;
+  font-size: clamp(34px, 4.6vw, 72px);
+  text-wrap: balance;
+}
+.leaflet__lede {
+  max-width: 52ch;
+  margin: 14px 0 20px;
+  color: var(--ink-2);
+  font-size: var(--text-lg);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.leaflet__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.leaflet__parts {
+  margin: 18px 0 0;
+  font-weight: 700;
+}
+.leaflet__parts a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 8px;
+  color: var(--ink);
+  text-underline-offset: 0.22em;
+}
+.leaflet-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin-top: 12px;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-decoration: none;
+}
+.leaflet-link .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--accent, var(--orange));
+}
+.leaflet-link span {
+  color: var(--ink-3);
+  font-weight: 500;
+}
+.leaflet-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
+@media (max-width: 760px) {
+  .leaflet .band__inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 30px;
+  }
+  .leaflet__cover {
+    justify-self: start;
+  }
+  .leaflet__cover img {
+    width: calc(250px * min(1, var(--ratio)));
+  }
+  .leaflet__actions .button {
+    flex: 1 1 210px;
+    justify-content: center;
   }
 }
 

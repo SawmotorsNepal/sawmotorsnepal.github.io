@@ -222,6 +222,30 @@ button {
   height: 2px;
   background: var(--orange);
 }
+/* The third main section, in words beside the two logos; dimmed like them until it is chosen. */
+.brands__tab--parts {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-stretch: var(--retracted);
+  font-weight: 800;
+  font-size: calc(16px * var(--k));
+  line-height: 1;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  word-spacing: 0.07em;
+}
+.brands__tab--parts > span {
+  opacity: 0.62;
+  transition: opacity 0.2s;
+}
+.brands__tab--parts:is(:hover, .is-active) > span,
+.topbar--home .brands__tab--parts > span {
+  opacity: 1;
+}
+.brands__short {
+  display: none;
+}
 /* Price question on WhatsApp; the message names the machine on stage. */
 .ask {
   display: inline-flex;
@@ -869,6 +893,101 @@ button {
 .chart--class :is(th, td):last-child {
   padding-right: 0;
 }
+/* Many models of one category: one line each, the one on stage lit. */
+.chart--models th small,
+.chart--matrix th small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.15;
+  color: var(--ink-3);
+}
+.chart--models thead th {
+  vertical-align: bottom;
+}
+.chart--models tbody th {
+  padding: 5px 8px 5px 0;
+  border-bottom-color: var(--line-soft);
+  color: var(--ink-2);
+  font-size: calc(13.5px * var(--k));
+  font-weight: 600;
+}
+.chart--models :is(th, td):not(:first-child) {
+  padding-right: 6px;
+  text-align: right;
+}
+.chart--models :is(th, td):last-child {
+  padding-right: 0;
+}
+.chart--models .is-row :is(th, td) {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+/* Load table by boom length: figures close together, the live cell like a lamp. */
+.chart--matrix {
+  table-layout: fixed;
+  font-size: calc(12.5px * var(--k));
+  font-stretch: 88%;
+}
+.chart--matrix caption small {
+  display: block;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.chart--matrix :is(th, td) {
+  padding: 2px 3px;
+  text-align: right;
+  line-height: 1.25;
+}
+.chart--matrix :is(th, td):first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.chart--matrix thead th {
+  vertical-align: bottom;
+  color: var(--ink-2);
+  font-weight: 700;
+}
+.chart--matrix tbody th {
+  border-bottom-color: var(--line-soft);
+  color: var(--ink-2);
+  font-size: inherit;
+  font-weight: 600;
+  transition: color 0.2s;
+}
+.chart--matrix td:nth-child(2) {
+  color: var(--ink-2);
+  font-weight: inherit;
+}
+.chart--matrix :is(th).is-live {
+  color: var(--live);
+}
+.chart--matrix td.is-live {
+  border-radius: 2px;
+  background: var(--live);
+  color: var(--charcoal);
+  font-weight: 700;
+}
+.chart--jib thead tr:first-child th {
+  border-bottom: 0;
+}
+.chart--jib thead tr:nth-child(2) th:first-child {
+  padding-left: 3px;
+  text-align: right;
+}
+.chart--jib [scope='colgroup'] {
+  text-align: center;
+}
+.chart--jib th.is-col {
+  color: var(--accent-text);
+}
+.chart--jib td.is-col {
+  background: rgba(241, 131, 42, 0.2);
+  color: var(--ink);
+  font-weight: 700;
+}
 /* Vibration table: the setting that is running right now is lit. */
 .chart--modes td:not(:first-child) {
   color: var(--ink-2);
@@ -944,6 +1063,9 @@ button {
 }
 .strokes[data-cylinders='3'] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.strokes[data-cylinders='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .strokes li {
   --stroke: #6fb8e8;
@@ -1360,8 +1482,8 @@ button {
 /* One rack of machines, not separate tiles */
 .cards {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  width: min(100%, calc(1240px * var(--k)));
+  grid-template-columns: repeat(var(--count, 4), minmax(0, 1fr));
+  width: min(100%, calc(var(--count, 4) * 310px * var(--k)));
   border-radius: var(--radius);
   background: var(--plate);
   box-shadow: inset 0 0 0 1px var(--line);
@@ -1576,6 +1698,18 @@ button {
   .scroll-cue {
     display: none; /* the rack of machines needs the full width */
   }
+  .brands__tab {
+    padding: 0 11px;
+  }
+}
+/* Beside the categories the parts tab says only "Parts"; the price question still has its words. */
+@media (max-width: 1365px) {
+  .topbar:has(.switcher) .brands__long {
+    display: none;
+  }
+  .topbar:has(.switcher) .brands__short {
+    display: inline;
+  }
 }
 @media (max-width: 1320px) {
   .topbar__brand {
@@ -1603,6 +1737,13 @@ button {
   .switcher__btn {
     min-width: 0;
     padding-inline: 14px;
+  }
+  /* The chapter rail names the chapter; the bar needs the room for the main sections. */
+  .topbar__chapter {
+    display: none;
+  }
+  .brands__tab {
+    padding: 0 8px;
   }
 }
 @media (orientation: landscape) and (min-width: 901px) and (min-height: 521px) and (max-width: 1100px) {
@@ -1840,15 +1981,17 @@ button {
     background-color: var(--studio);
     border-bottom-color: var(--line);
   }
-  .saw-plate .saw {
-    height: clamp(28px, 5vw, 36px);
-  }
   .brands__tab {
     min-height: 40px;
     padding: 0 11px;
   }
-  .switcher__type {
+  .switcher__type,
+  .switcher__btn[data-named] .switcher__model {
     display: none;
+  }
+  /* Without its second line, "15–25 T" would not say what it is. */
+  .switcher__btn[data-named] .switcher__short {
+    display: block;
   }
   .switcher__btn {
     min-height: 42px;
@@ -2017,6 +2160,26 @@ button {
   .card.is-active::after,
   .cards:has(.card:nth-child(1).is-active) .card:nth-child(3)::after,
   .cards:has(.card:nth-child(2).is-active) .card:nth-child(4)::after {
+    opacity: 0;
+  }
+  /* Three categories: the first one takes the whole width, the other two share the next row. */
+  .cards[data-count='3'] .card:first-child {
+    grid-column: 1 / -1;
+  }
+  .cards[data-count='3'] .card:nth-child(2)::before {
+    display: none;
+  }
+  .cards[data-count='3'] .card:nth-child(3)::before {
+    display: block;
+  }
+  .cards[data-count='3'] .card:nth-child(2)::after {
+    content: '';
+    position: absolute;
+    inset: 0 20px auto;
+    height: 1px;
+    background: var(--line);
+  }
+  .cards[data-count='3']:has(.card:first-child.is-active) .card::after {
     opacity: 0;
   }
 
@@ -2216,11 +2379,41 @@ button {
   }
 }
 
+/* ── Narrow top bars: the company, three main sections, search and price question on one line.
+   Phones, small tablets held upright and phones on their side: the logos a little smaller.
+   (The selector of the company's logo outranks the one in home.css.) */
+@media (orientation: portrait) and (max-width: 900px), (max-height: 520px), (max-width: 900px) {
+  .topbar .saw-plate .saw {
+    height: 28px;
+  }
+  .brands__tab {
+    padding: 0 7px;
+  }
+  .brands__tab .logo {
+    height: 12px;
+  }
+  .brands__tab .logo--ace {
+    height: 15.5px;
+  }
+  .brands__tab--parts {
+    font-size: 15px;
+  }
+}
+/* Phones: the parts tab in one word in every bar, beside the search and the price question. */
+@media (orientation: portrait) and (max-width: 440px) {
+  .brands__long {
+    display: none;
+  }
+  .brands__short {
+    display: inline;
+  }
+}
+
 /* ── Phones in portrait ────────────────────────────────────────────────── */
 
-/* Two lines in the top bar: company, brands and price question; below them the four machines.
-   Folding phones and small tablets need them too. */
-@media (orientation: portrait) and (max-width: 720px) {
+/* Two lines in the top bar: company, main sections and price question; below them the four
+   machines. Folding phones and small tablets (iPad mini: 744 px) need them too. */
+@media (orientation: portrait) and (max-width: 760px) {
   :root {
     --bar: 52px;
     --tabs: 42px;
@@ -2249,6 +2442,11 @@ button {
   }
   .topbar__meta {
     grid-area: 1 / 2;
+    gap: 8px;
+  }
+  /* The front page's bar has one line: company, sections, then search and WhatsApp at the end. */
+  .topbar--home .topbar__meta {
+    grid-area: auto;
   }
   .ask__short {
     display: inline;
@@ -2258,7 +2456,7 @@ button {
     justify-self: stretch;
     align-self: stretch;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--count, 4), minmax(0, 1fr));
     gap: 4px;
     padding-bottom: 9px;
     border-radius: 0;
@@ -2364,9 +2562,83 @@ button {
     text-wrap: balance;
   }
 }
-@media (orientation: portrait) and (max-width: 344px) {
+@media (orientation: portrait) and (max-width: 900px) {
+  .topbar__chapter {
+    display: none; /* the progress segments and the text both name the chapter */
+  }
+}
+/* Four categories on one line with brands, search and price question. */
+@media (orientation: portrait) and (min-width: 761px) and (max-width: 860px) {
+  .topbar:not(.topbar--home) {
+    gap: 9px;
+  }
+  .topbar__brand {
+    gap: 8px;
+  }
+  .switcher__btn {
+    padding-inline: clamp(6px, 4.6vw - 29px, 10px);
+  }
+  .switcher__model,
+  .switcher__short {
+    font-size: 16px;
+  }
+  .topbar__meta {
+    gap: 8px;
+  }
+}
+/* Beside the search the price button keeps only its icon. */
+@media (orientation: portrait) and (max-width: 480px) {
   .ask__short {
     display: none;
+  }
+  .topbar:not(.topbar--home) .ask {
+    justify-content: center;
+    min-width: 44px;
+    padding: 0;
+  }
+}
+@media (orientation: portrait) and (max-width: 389px) {
+  .topbar .saw-plate .saw {
+    height: 26px;
+  }
+  .topbar__brand {
+    gap: 6px;
+  }
+  .brands__tab {
+    padding: 0 5px;
+  }
+}
+@media (orientation: portrait) and (max-width: 372px) {
+  .topbar {
+    column-gap: 8px;
+  }
+  .topbar__meta {
+    gap: 6px;
+  }
+  .brands__tab {
+    padding: 0 4px;
+  }
+}
+@media (orientation: portrait) and (max-width: 344px) {
+  .topbar {
+    column-gap: 5px;
+    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+  }
+  .topbar__brand {
+    gap: 4px;
+  }
+  .topbar__meta {
+    gap: 5px;
+  }
+  .topbar .saw-plate .saw {
+    height: 24px;
+  }
+  .brands__tab {
+    padding: 0 4px;
+  }
+  .topbar .search-button--bar,
+  .topbar:not(.topbar--home) .ask {
+    min-width: 38px;
   }
   .switcher__model {
     display: none;
@@ -2378,8 +2650,14 @@ button {
   .card__name {
     white-space: normal;
   }
-  .brands__tab {
-    padding-inline: 8px;
+  .brands__tab .logo {
+    height: 11px;
+  }
+  .brands__tab .logo--ace {
+    height: 14px;
+  }
+  .brands__tab--parts {
+    font-size: 14px;
   }
   .scene-tabs button {
     padding-inline: 2px;
@@ -2391,23 +2669,15 @@ button {
   .saw-plate {
     padding-inline: 5px;
   }
-  .saw-plate .saw {
-    height: 25px;
-  }
-  .topbar__brand {
-    gap: 6px;
-  }
-  .ask {
-    padding: 0 8px;
+  .topbar .saw-plate .saw {
+    height: 22px;
   }
   .brands__tab {
-    padding-inline: 5px;
+    padding-inline: 3px;
   }
-  .brands__tab .logo {
-    height: 12px;
-  }
-  .brands__tab .logo--ace {
-    height: 15px;
+  .topbar .search-button--bar,
+  .topbar:not(.topbar--home) .ask {
+    min-width: 34px;
   }
 }
 
@@ -2425,7 +2695,7 @@ button {
   .canvas-shell--machine {
     box-shadow: -1px 0 0 var(--line);
   }
-  .saw-plate .saw {
+  .topbar .saw-plate .saw {
     height: 26px;
   }
   .brands__tab,
@@ -2508,6 +2778,52 @@ button {
   }
   .card__name {
     white-space: normal;
+  }
+}
+
+/* Small phones held sideways: sections, categories, search and price question share one line. */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 760px) {
+  .topbar:not(.topbar--home) {
+    gap: 8px;
+  }
+  .topbar__brand {
+    gap: 6px;
+  }
+  .topbar:not(.topbar--home) .brands__tab {
+    padding: 0 4px;
+  }
+  .switcher__btn {
+    min-width: 0;
+    padding-inline: clamp(4px, 4.3vw - 24.6px, 8px);
+  }
+  .topbar__meta {
+    gap: 6px;
+  }
+  .topbar:not(.topbar--home) .ask {
+    min-width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .topbar .search-button--bar {
+    min-width: 40px;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 700px) {
+  .topbar:not(.topbar--home) {
+    gap: 6px;
+  }
+  .switcher__model,
+  .switcher__short {
+    font-size: 14.5px;
+  }
+  /* On the very smallest the categories can be pushed sideways. */
+  .switcher {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  :is(.topbar__brand, .topbar__meta, .switcher__btn) {
+    flex: none;
   }
 }
 

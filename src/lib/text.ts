@@ -8,7 +8,7 @@
 const NB = '\u00a0'; // no-break space
 const JOIN = '\u2060'; // word joiner: no line break here
 
-const UNITS = 'mm|cm|m|kg/cm|kgf|kg|km/h|m/min|kW|kN|HP|RPM|rpm|Nm|lpm|bar|cu\\.m|m³|cm²|Hz|Ah|L|T|Tonnes|s|PR|nos\\.';
+const UNITS = 'mm|cm|m|ft|kg/cm|kgf|kg|km/h|m/min|kW|kN|HP|RPM|rpm|Nm|lpm|bar|cu\\.m|m³|cm²|Hz|Ah|A|L|T|Tonnes|s|PR|nos\\.';
 const FIGURE_UNIT = new RegExp(`(\\d) (?=(?:${UNITS})(?![\\w]))`, 'g');
 
 export const tidy = (text: string): string =>
@@ -17,6 +17,8 @@ export const tidy = (text: string): string =>
     .replace(/(^|[\s(/])-(?=\d)/g, '$1−')
     .replace(FIGURE_UNIT, `$1${NB}`)
     .replace(/@ (?=\d)/g, `@${NB}`)
+    // "14.00 × 25": a tyre size
+    .replace(/(\d\.\d\d?) × (?=\d)/g, `$1${NB}×${NB}`)
     .replace(/\b(Stage|Tier|BS) (?=[IVX\d])/g, `$1${NB}`)
     // Dots and slashes stay at the end of a line, never at the start of the next one.
     .replace(/ ([·/]) /g, `${NB}$1 `)
@@ -32,4 +34,11 @@ export const grouped = (n: number): string => {
   const [whole, fraction] = String(n).split('.');
   const digits = whole.replace(/\B(?=(\d{3})+$)/g, ',');
   return fraction ? `${digits}.${fraction}` : digits;
+};
+
+const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen'];
+/** "seven": a small number in running text; `first` writes it as the first word of a sentence. */
+export const countWord = (n: number, first = false): string => {
+  const word = WORDS[n] ?? String(n);
+  return first ? word[0].toUpperCase() + word.slice(1) : word;
 };

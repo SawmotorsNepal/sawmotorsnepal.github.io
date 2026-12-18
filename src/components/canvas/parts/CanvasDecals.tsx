@@ -144,9 +144,10 @@ export function CanvasDecal({ id, width, height, px = 1024, draw, geometry }: { 
  * square, a black bar that runs behind the hose reel (a real part, see CraneRig), the logo
  * and the model on a black plate, with the capacity marks of the load chart underneath.
  * `marks` run from the boom heel towards the tip (highest capacity first). `tipLeft`
- * mirrors the order for the side where the tip points left.
+ * mirrors the order for the side where the tip points left. `short` is the lettering of the
+ * FEX 360, whose boom has less room: only the orange square stands before the logo.
  */
-export function drawBoomLivery(model: string, marks: string[], tipLeft = false): Draw {
+export function drawBoomLivery(model: string, marks: string[], tipLeft = false, short = false): Draw {
   return (ctx, w, h) => {
     const mid = h * 0.52;
     /** Left edge of an element `width` wide that starts `at` from the heel. */
@@ -164,16 +165,19 @@ export function drawBoomLivery(model: string, marks: string[], tipLeft = false):
     };
     const barH = h * 0.2;
     const barY = mid - barH * 0.3;
-    for (let i = 0; i < 3; i++) slanted(from(w * (0.012 + i * 0.042), w * 0.026), barY, w * 0.026, barH, '#17181a');
-    slanted(from(w * 0.146, w * 0.056), barY, w * 0.056, barH, FORMA_ORANGE);
-    slanted(from(w * 0.216, w * 0.32), barY, w * 0.32, barH, '#17181a');
+    if (short) slanted(from(w * 0.02, w * 0.075), barY, w * 0.075, barH, FORMA_ORANGE);
+    else {
+      for (let i = 0; i < 3; i++) slanted(from(w * (0.012 + i * 0.042), w * 0.026), barY, w * 0.026, barH, '#17181a');
+      slanted(from(w * 0.146, w * 0.056), barY, w * 0.056, barH, FORMA_ORANGE);
+      slanted(from(w * 0.216, w * 0.32), barY, w * 0.32, barH, '#17181a');
+    }
     ctx.font = `italic 900 ${h * 0.34}px ${MODEL_FONT}`;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'center';
     // The plate closes the row; the logo fills what is left between it and the bar.
     const plateW = ctx.measureText(model).width + h * 0.34;
     const plateAt = w - plateW - h * 0.08;
-    const logoAt = w * 0.556;
+    const logoAt = w * (short ? 0.13 : 0.556);
     const room = plateAt - logoAt - h * 0.16;
     const logoH = Math.min(h * 0.47, (room * LOGO.height) / LOGO.width);
     drawLogo(ctx, from(logoAt, (logoH * LOGO.width) / LOGO.height), mid, logoH);
@@ -183,7 +187,7 @@ export function drawBoomLivery(model: string, marks: string[], tipLeft = false):
     ctx.fillText(model, px + plateW / 2, mid + h * 0.02);
     ctx.fillStyle = '#1d1f22';
     ctx.font = `900 ${h * 0.17}px ${MODEL_FONT}`;
-    const places = [0.5, 0.585, 0.735, 0.95];
+    const places = short ? [0.12, 0.26, 0.6, 0.95] : [0.5, 0.585, 0.735, 0.95];
     marks.forEach((m, i) => ctx.fillText(m, from(w * places[i], 0), h * 0.9));
   };
 }
@@ -198,6 +202,43 @@ export const drawTicks: Draw = (ctx, w, h) => {
     ctx.lineTo(x + w * 0.28, h * 0.1);
     ctx.lineTo(x + w * 0.21, h * 0.9);
     ctx.lineTo(x, h * 0.9);
+    ctx.closePath();
+    ctx.fill();
+  }
+};
+
+/** "4x4" as on the FE cranes: light slanted lettering with a dark edge. */
+export const drawFourByFour: Draw = (ctx, w, h) => {
+  ctx.font = `italic 900 ${h * 0.9}px "Arial Black", ${MODEL_FONT}`;
+  const fit = Math.min(1, (w * 0.9) / ctx.measureText('4x4').width);
+  ctx.font = `italic 900 ${h * 0.9 * fit}px "Arial Black", ${MODEL_FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = h * 0.2;
+  ctx.strokeStyle = '#1b1c1f';
+  ctx.strokeText('4x4', w / 2, h * 0.54);
+  const silver = ctx.createLinearGradient(0, h * 0.15, 0, h * 0.9);
+  silver.addColorStop(0, '#ffffff');
+  silver.addColorStop(0.6, '#e6e8ea');
+  silver.addColorStop(1, '#ffffff');
+  ctx.fillStyle = silver;
+  ctx.fillText('4x4', w / 2, h * 0.54);
+};
+
+/** Red and white warning stripes (truck crane: outrigger beams, boom head, hook block). */
+export const drawRedWhite: Draw = (ctx, w, h) => {
+  ctx.fillStyle = '#f3f1ec';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#c9201f';
+  // The same stripe width on every plate: five on the height of a beam
+  const step = Math.max(h * 0.36, w * 0.09);
+  for (let x = -h; x < w + h; x += step) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + step * 0.5, 0);
+    ctx.lineTo(x + step * 0.5 + h * 0.8, h);
+    ctx.lineTo(x + h * 0.8, h);
     ctx.closePath();
     ctx.fill();
   }
@@ -491,6 +532,119 @@ export function drawHoodSide(model: string, big: boolean, four: boolean, noseRig
   };
 }
 
+/** Panel gap of the two light NG tractors, and the bright bead along the lower edge of their hood. */
+const FOLD_305: readonly HoodPoint[] = [[0.081, 0.355], [0.141, 0.31], [0.248, 0.264], [0.354, 0.241], [0.495, 0.23], [0.6, 0.234], [0.718, 0.231], [0.813, 0.202], [0.919, 0.126], [0.985, 0.097]];
+const FOLD_854: readonly HoodPoint[] = [[0.064, 0.29], [0.141, 0.241], [0.248, 0.187], [0.396, 0.164], [0.566, 0.157], [0.736, 0.169], [0.835, 0.154], [0.919, 0.103], [0.985, 0.045]];
+const BEAD = 'rgba(158, 206, 248, 0.6)';
+
+/** DI 305 NG, traced from the leaflet photo: white panel with the red name, and a band with the logo on the tank. */
+export const drawHood305 = (noseRight: boolean): Draw => (ctx, w, h) => {
+  const { X, Y, fill, line, vent, label } = hoodPen(ctx, w, h, noseRight);
+  const white = '#eef2f6';
+  const cyan = '#56a9e2';
+  const flash = ctx.createLinearGradient(0, Y(0.68), 0, Y(0.85));
+  flash.addColorStop(0, '#fbeadf');
+  flash.addColorStop(0.45, '#f5ab6c');
+  flash.addColorStop(1, '#ee7d22');
+  const spark = ctx.createLinearGradient(X(0.55), 0, X(0.68), 0);
+  spark.addColorStop(0, '#fbeadf');
+  spark.addColorStop(1, '#f08a35');
+  line('rgba(5, 34, 74, 0.5)', 0.005, FOLD_305);
+  line(BEAD, 0.007, [[0.141, 0.929], [0.212, 0.952], [0.272, 0.917], [0.332, 0.83], [0.396, 0.715], [0.467, 0.611], [0.537, 0.574], [0.636, 0.585], [0.845, 0.585]]);
+
+  // panel behind the grille
+  fill(white, [[0.17, 0.501, 0], [0.283, 0.487], [0.396, 0.453], [0.467, 0.415], [0.525, 0.392, 0.5], [0.529, 0.409, 0.5], [0.495, 0.485], [0.453, 0.58], [0.396, 0.703], [0.354, 0.787], [0.304, 0.863], [0.255, 0.915], [0.212, 0.937], [0.158, 0.941, 0], [0.164, 0.807]]);
+  fill(cyan, [[0.165, 0.788, 0], [0.19, 0.733], [0.207, 0.706, 0], [0.195, 0.784], [0.187, 0.843, 0], [0.233, 0.81], [0.322, 0.706, 0], [0.327, 0.723], [0.311, 0.788], [0.272, 0.862], [0.219, 0.894], [0.16, 0.899, 0]]);
+  fill(flash, [[0.187, 0.847, 0], [0.197, 0.773], [0.212, 0.712, 0], [0.244, 0.695, 0], [0.311, 0.69, 0], [0.231, 0.788, 0], [0.244, 0.785], [0.322, 0.7, 0], [0.32, 0.727], [0.233, 0.816]]);
+  line('rgba(120, 60, 30, 0.8)', 0.003, [[0.315, 0.605], [0.272, 0.697], [0.231, 0.784]]);
+  vent([[0.489, 0.435, 0.4], [0.495, 0.449, 0.4], [0.453, 0.539], [0.332, 0.769, 0.4], [0.324, 0.767, 0.4], [0.325, 0.599], [0.335, 0.537], [0.368, 0.492], [0.424, 0.466]]);
+  label('DI-305 NG', 0.2475, 0.664, 0.072, 0.15);
+
+  // band over the tank
+  fill(white, [[0.478, 0.599, 0.5], [0.488, 0.562], [0.525, 0.478], [0.566, 0.423], [0.615, 0.398], [0.658, 0.398, 0], [0.941, 0.398, 0], [0.92, 0.551, 0], [0.665, 0.553, 0], [0.626, 0.559], [0.559, 0.57], [0.509, 0.593], [0.485, 0.603, 0.5]]);
+  fill(cyan, [[0.498, 0.574, 0], [0.537, 0.519], [0.587, 0.47], [0.636, 0.443], [0.679, 0.437, 0], [0.679, 0.461, 0], [0.636, 0.473], [0.587, 0.507], [0.545, 0.55], [0.52, 0.58, 0]]);
+  fill(cyan, [[0.545, 0.57, 0], [0.58, 0.531], [0.636, 0.498], [0.693, 0.485, 0], [0.693, 0.501, 0], [0.636, 0.522], [0.594, 0.55], [0.573, 0.565, 0]]);
+  fill(spark, [[0.552, 0.565, 0], [0.58, 0.541], [0.627, 0.513, 0], [0.679, 0.519, 0], [0.627, 0.545], [0.587, 0.559]]);
+  fill('#9fd0f0', [[0.679, 0.417, 0], [0.741, 0.421, 0], [0.728, 0.443, 0], [0.679, 0.44, 0]]);
+  fill('#9fd0f0', [[0.679, 0.452, 0], [0.733, 0.455, 0], [0.716, 0.481, 0], [0.679, 0.476, 0]]);
+  drawAce(ctx, X(0.819), Y(0.477), h * 0.104, ACE_LOGO.red, '#ffffff');
+};
+
+/** DI 854 NG, traced from the leaflet photo: white arc, yellow stripe, large red logo in front. */
+export const drawHood854 = (noseRight: boolean): Draw => (ctx, w, h) => {
+  const { X, Y, fill, line, vent } = hoodPen(ctx, w, h, noseRight);
+  const white = '#eef1f3';
+  /** Yellow that fades to white in its middle and comes back. */
+  const gold = ctx.createLinearGradient(X(0.3), Y(0.45), X(0.2), Y(0.9));
+  gold.addColorStop(0, '#f5a81a');
+  gold.addColorStop(0.38, '#f7b63c');
+  gold.addColorStop(0.52, '#fdf3df');
+  gold.addColorStop(0.68, '#f6ad25');
+  gold.addColorStop(1, '#f5a81a');
+  const band = ctx.createLinearGradient(X(0.63), 0, X(0.985), 0);
+  band.addColorStop(0, '#f5a81a');
+  band.addColorStop(0.16, '#fdf3df');
+  band.addColorStop(0.34, '#f5a81a');
+  band.addColorStop(1, '#f5a81a');
+  line('rgba(5, 34, 74, 0.5)', 0.005, FOLD_854);
+  line(BEAD, 0.008, [[0.106, 0.923], [0.185, 0.926], [0.248, 0.883], [0.318, 0.761], [0.396, 0.646], [0.481, 0.556], [0.566, 0.522], [0.707, 0.527], [0.87, 0.527]]);
+  fill(white, [[0.151, 0.447, 0], [0.151, 0.397], [0.173, 0.325], [0.219, 0.264], [0.297, 0.218], [0.396, 0.204], [0.495, 0.205], [0.737, 0.224, 0], [0.737, 0.236, 0], [0.601, 0.236], [0.495, 0.241], [0.396, 0.254], [0.311, 0.28], [0.255, 0.326], [0.228, 0.386], [0.223, 0.437, 0]]);
+
+  // panel behind the grille
+  fill(white, [[0.146, 0.455, 0], [0.223, 0.443], [0.311, 0.409], [0.396, 0.366], [0.453, 0.332], [0.477, 0.326, 0.5], [0.482, 0.339, 0.5], [0.467, 0.394], [0.424, 0.489], [0.368, 0.605], [0.332, 0.687], [0.283, 0.81], [0.24, 0.862], [0.198, 0.888], [0.132, 0.899, 0], [0.139, 0.669]]);
+  fill('#c6ccd2', [[0.248, 0.761, 0], [0.267, 0.715], [0.289, 0.694, 0], [0.286, 0.727, 0], [0.263, 0.761], [0.248, 0.795, 0]]);
+  fill(gold, [[0.477, 0.332, 0], [0.478, 0.351, 0], [0.424, 0.386], [0.354, 0.44], [0.307, 0.479], [0.291, 0.519], [0.286, 0.593], [0.255, 0.632], [0.244, 0.715], [0.23, 0.863, 0], [0.154, 0.889, 0], [0.17, 0.7], [0.19, 0.623], [0.212, 0.562], [0.244, 0.485], [0.301, 0.452], [0.354, 0.418], [0.424, 0.365]]);
+  line('#1f57a8', 0.014, [[0.253, 0.623], [0.245, 0.746], [0.235, 0.859]]);
+  vent([[0.453, 0.372, 0.4], [0.45, 0.391, 0.4], [0.417, 0.473], [0.354, 0.605], [0.3, 0.72, 0.5], [0.287, 0.716, 0.4], [0.29, 0.593], [0.297, 0.485], [0.313, 0.453]]);
+  fill('#15171a', [[0.461, 0.391, 0], [0.444, 0.403], [0.429, 0.455], [0.388, 0.525, 0], [0.407, 0.51], [0.435, 0.467]]);
+  drawAce(ctx, X(0.219), Y(0.578), h * 0.13, ACE_LOGO.red, '#ffffff');
+
+  // band from the second opening to the tank
+  fill(white, [[0.431, 0.544, 0.5], [0.436, 0.51], [0.467, 0.421], [0.509, 0.354], [0.559, 0.331], [0.622, 0.328], [0.987, 0.328, 0], [0.967, 0.484, 0], [0.764, 0.495], [0.622, 0.492], [0.537, 0.489], [0.488, 0.518], [0.454, 0.551], [0.436, 0.556, 0.5]]);
+  vent([[0.468, 0.49, 0.3], [0.488, 0.426], [0.53, 0.363], [0.566, 0.349], [0.608, 0.352, 0.3], [0.608, 0.453, 0.3], [0.537, 0.463], [0.488, 0.487]]);
+  fill('#15171a', [[0.612, 0.398, 0], [0.636, 0.363], [0.679, 0.349], [0.723, 0.363, 0], [0.709, 0.388, 0], [0.665, 0.378], [0.626, 0.394]]);
+  fill(band, [[0.625, 0.49, 0], [0.693, 0.43], [0.75, 0.377], [0.792, 0.366], [0.985, 0.363, 0], [0.983, 0.378, 0], [0.799, 0.386], [0.757, 0.401], [0.714, 0.44], [0.673, 0.492, 0]]);
+  fill('#1f6cc0', [[0.581, 0.489, 0], [0.622, 0.461], [0.672, 0.409], [0.736, 0.358], [0.792, 0.349], [0.987, 0.348, 0], [0.985, 0.362, 0], [0.792, 0.363], [0.75, 0.372], [0.693, 0.426], [0.624, 0.492, 0]]);
+  drawAce(ctx, X(0.9), Y(0.428), h * 0.112, ACE_LOGO.red, '#ffffff');
+
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.font = `400 ${h * 0.082}px ${STENCIL}`;
+  ctx.translate(X(0.928), Y(0.262));
+  ctx.scale(Math.min(1, (w * 0.1) / ctx.measureText('DI-854').width), 1);
+  ctx.strokeStyle = 'rgba(238, 241, 243, 0.85)';
+  ctx.lineWidth = h * 0.012;
+  ctx.strokeText('DI-854', 0, 0);
+  ctx.fillStyle = '#17181a';
+  ctx.fillText('DI-854', 0, 0);
+  ctx.restore();
+};
+
+/** Round emblem between the lamps of the DI 854 NG. */
+export const drawEmblem: Draw = (ctx, w, h) => {
+  const r = Math.min(w, h) / 2;
+  ctx.translate(w / 2, h / 2);
+  const face = ctx.createLinearGradient(0, -r, 0, r);
+  face.addColorStop(0, '#f2f5f7');
+  face.addColorStop(1, '#a9b1b8');
+  ctx.fillStyle = face;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#6d757c';
+  ctx.lineWidth = r * 0.05;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.8, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.font = `900 ${r * 0.82}px ${MODEL_FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#5b636a';
+  ctx.fillText('NG', 0, r * 0.06, r * 1.3);
+};
+
 /** ACE 100: royal blue panel with yellow lines, white logo, red number and a flame above it. */
 export function drawHood100(noseRight: boolean): Draw {
   return (ctx, w, h) => {
@@ -655,6 +809,15 @@ export const drawWarning: Draw = (ctx, w, h) => {
   ctx.fillStyle = '#17181a';
   ctx.fill();
   for (let i = 0; i < 3; i++) ctx.fillRect(w * 0.2, h * (0.62 + i * 0.1), w * 0.6, h * 0.045);
+};
+
+/** White lettering on the door of the air-conditioned cab (FE 250 cover). */
+export const drawAcCabin: Draw = (ctx, w, h) => {
+  ctx.font = `italic 900 ${h * 0.8}px ${MODEL_FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#eceee9';
+  ctx.fillText('AC CABIN', w / 2, h * 0.54, w * 0.98);
 };
 
 /** Small black stencil text (e.g. "0.8T" on the auxiliary sheave plate). */

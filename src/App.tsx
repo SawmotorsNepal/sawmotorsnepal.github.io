@@ -9,6 +9,7 @@ import { EngineMarkers } from './components/ui/EngineMarkers';
 import { StagePicture } from './components/ui/StagePicture';
 import { TelemetryHUD } from './components/ui/TelemetryHUD';
 import { ChapterSix } from './components/ui/ChapterSix';
+import { SearchDialog } from './components/ui/Search';
 import { whenIdle } from './lib/idle';
 import { listenToHistory } from './lib/navigate';
 import { useExperienceStore } from './store/useExperienceStore';
@@ -33,9 +34,11 @@ const firstScreen = () =>
   });
 
 // three.js is most of the bundle. The page itself paints and becomes interactive without
-// waiting for it; machine pages request it right away.
+// waiting for it; machine pages request it right away, and so does the front page while the
+// loading screen (src/loader) covers it, because the screen waits for the 3D stage.
 const load = () => import('./components/canvas/Experience');
-const experience = import.meta.env.SSR ? new Promise<never>(() => undefined) : useExperienceStore.getState().page === 'home' ? firstScreen().then(load) : load();
+const covered = () => 'loading' in document.documentElement.dataset;
+const experience = import.meta.env.SSR ? new Promise<never>(() => undefined) : useExperienceStore.getState().page === 'home' && !covered() ? firstScreen().then(load) : load();
 experience.catch(() => undefined); // surfaced through <StageBoundary>
 const Experience = lazy(() => experience);
 
@@ -76,6 +79,7 @@ export default function App() {
     setLive(true);
     delete document.documentElement.dataset.start;
     replayEarlyClick();
+    window.sawLoader?.done('app');
     return listenToHistory();
   }, []);
 
@@ -98,6 +102,7 @@ export default function App() {
         <span className="stage-status__unsupported">3D view not available on this device</span>
       </p>
       {page === 'home' ? <HomePage /> : <MachinePage />}
+      <SearchDialog />
     </>
   );
 }

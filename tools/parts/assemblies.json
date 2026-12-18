@@ -1,0 +1,902 @@
+{
+ "4": {
+  "id": "crank-case",
+  "name": "Crank case",
+  "area": "engine"
+ },
+ "10": {
+  "id": "crankshaft",
+  "name": "Crankshaft, pistons and flywheel housing",
+  "area": "engine"
+ },
+ "14": {
+  "id": "valve-gear",
+  "name": "Valve gear and camshaft",
+  "area": "engine"
+ },
+ "16": {
+  "id": "cylinder-head",
+  "name": "Cylinder head",
+  "area": "engine"
+ },
+ "20": {
+  "id": "water-pump",
+  "name": "Water pump and fan",
+  "area": "cooling"
+ },
+ "22": {
+  "id": "lubrication",
+  "name": "Lubrication",
+  "area": "engine"
+ },
+ "24": {
+  "id": "fuel-system",
+  "name": "Fuel injection pump and pipes",
+  "area": "engine"
+ },
+ "28": {
+  "id": "starter-alternator",
+  "name": "Starter, alternator and belt",
+  "area": "electrical"
+ },
+ "30": {
+  "id": "air-cleaner",
+  "name": "Air cleaner",
+  "area": "cooling"
+ },
+ "32": {
+  "id": "radiator",
+  "name": "Radiator",
+  "area": "cooling"
+ },
+ "34": {
+  "id": "silencer",
+  "name": "Silencer",
+  "area": "cooling"
+ },
+ "38": {
+  "id": "single-clutch",
+  "name": "Single clutch",
+  "area": "clutch",
+  "group": "single",
+  "numbers": {
+   "ring": true,
+   "size": 17.3
+  }
+ },
+ "40": {
+  "id": "dual-clutch",
+  "name": "Dual clutch",
+  "area": "clutch",
+  "group": "dual",
+  "numbers": {
+   "ring": false,
+   "size": 17.9
+  }
+ },
+ "42": {
+  "id": "gearbox-housing",
+  "name": "Gearbox housing",
+  "area": "gearbox",
+  "numbers": {
+   "ring": true,
+   "size": 11.0
+  }
+ },
+ "44": {
+  "id": "clutch-actuator-single",
+  "name": "Clutch actuator guide, single clutch",
+  "area": "clutch",
+  "group": "single",
+  "numbers": {
+   "ring": true,
+   "size": 8.5
+  }
+ },
+ "46": {
+  "id": "clutch-actuator-dual",
+  "name": "Clutch actuator guide, dual clutch",
+  "area": "clutch",
+  "group": "dual",
+  "numbers": {
+   "ring": true,
+   "size": 7.5
+  }
+ },
+ "48": {
+  "id": "gear-shifter-rods",
+  "name": "Gear shifter rods",
+  "area": "gearbox",
+  "numbers": {
+   "ring": true,
+   "size": 7.9
+  }
+ },
+ "50": {
+  "id": "intermediate-shaft",
+  "name": "Intermediate shaft",
+  "area": "gearbox",
+  "numbers": {
+   "ring": true,
+   "size": 10.1
+  }
+ },
+ "52": {
+  "id": "lay-shaft",
+  "name": "Lay shaft",
+  "area": "gearbox",
+  "numbers": {
+   "ring": true,
+   "size": 7.1
+  }
+ },
+ "54": {
+  "id": "internal-gear",
+  "name": "Internal gear",
+  "area": "gearbox",
+  "numbers": {
+   "ring": true,
+   "size": 20.2
+  }
+ },
+ "56": {
+  "id": "planet-carrier",
+  "name": "Planet carrier",
+  "area": "gearbox",
+  "numbers": {
+   "ring": true,
+   "size": 10.8
+  }
+ },
+ "58": {
+  "id": "idler-gear",
+  "name": "Idler gear",
+  "area": "gearbox",
+  "numbers": {
+   "ring": true,
+   "size": 7.6
+  }
+ },
+ "60": {
+  "id": "connecting-shaft",
+  "name": "Connecting shaft",
+  "area": "gearbox",
+  "numbers": {
+   "ring": true,
+   "size": 7.5
+  }
+ },
+ "62": {
+  "id": "gear-shift-lever",
+  "name": "Gear shift lever",
+  "area": "gearbox",
+  "numbers": {
+   "ring": true,
+   "size": 12.7
+  }
+ },
+ "64": {
+  "id": "side-gear-shift",
+  "name": "Side gear shift",
+  "area": "gearbox",
+  "numbers": {
+   "ring": false,
+   "size": 7.6
+  }
+ },
+ "68": {
+  "id": "differential-housing",
+  "name": "Differential housing",
+  "area": "rear-axle",
+  "numbers": {
+   "ring": true,
+   "size": 10.0
+  }
+ },
+ "72": {
+  "id": "differential",
+  "name": "Differential",
+  "area": "rear-axle",
+  "numbers": {
+   "ring": false,
+   "size": 14.4
+  }
+ },
+ "76": {
+  "id": "gearbox-housing-crpto",
+  "name": "Gearbox housing, CRPTO",
+  "area": "gearbox",
+  "group": "dual",
+  "numbers": {
+   "ring": true,
+   "size": 13.1
+  }
+ },
+ "78": {
+  "id": "differential-housing-4wd",
+  "name": "Differential housing, 4WD",
+  "area": "rear-axle",
+  "drive": "4wd",
+  "numbers": {
+   "ring": true,
+   "size": 21.8
+  }
+ },
+ "80": {
+  "id": "drop-box",
+  "name": "Drop box",
+  "area": "gearbox",
+  "numbers": {
+   "ring": true,
+   "size": 11.4
+  }
+ },
+ "84": {
+  "id": "bull-gear",
+  "name": "Bull gear",
+  "area": "rear-axle",
+  "numbers": {
+   "ring": true,
+   "size": 13.4
+  }
+ },
+ "86": {
+  "id": "cage",
+  "name": "Cage",
+  "area": "rear-axle",
+  "numbers": {
+   "ring": true,
+   "size": 10.7
+  }
+ },
+ "88": {
+  "id": "tail-pinion",
+  "name": "Tail pinion",
+  "area": "rear-axle",
+  "numbers": {
+   "ring": true,
+   "size": 7.1
+  }
+ },
+ "90": {
+  "id": "trumpet-housing",
+  "name": "Trumpet housing",
+  "area": "rear-axle",
+  "numbers": {
+   "ring": true,
+   "size": 13.8
+  }
+ },
+ "92": {
+  "id": "trumpet-housing-6565",
+  "name": "Trumpet housing",
+  "area": "rear-axle",
+  "numbers": {
+   "ring": true,
+   "size": 8.9
+  }
+ },
+ "94": {
+  "id": "dry-brakes",
+  "name": "Dry brakes",
+  "area": "brakes",
+  "group": "dry",
+  "numbers": {
+   "ring": true,
+   "size": 12.8
+  }
+ },
+ "96": {
+  "id": "wet-brakes",
+  "name": "Oil immersed brakes",
+  "area": "brakes",
+  "group": "wet"
+ },
+ "98": {
+  "id": "suction-strainer",
+  "name": "Suction strainer",
+  "area": "hydraulics",
+  "numbers": {
+   "ring": true,
+   "size": 30.1
+  }
+ },
+ "100": {
+  "id": "hydraulic-pump-2cyl",
+  "name": "Hydraulic gear pump",
+  "area": "hydraulics"
+ },
+ "102": {
+  "id": "hydraulic-pump",
+  "name": "Hydraulic gear pump",
+  "area": "hydraulics"
+ },
+ "104": {
+  "id": "dcv",
+  "name": "Control valve (DCV)",
+  "area": "hydraulics"
+ },
+ "106": {
+  "id": "hydraulic-pump-filter",
+  "name": "Hydraulic pump, filter at the back",
+  "area": "hydraulics",
+  "numbers": {
+   "ring": false,
+   "size": 14.4
+  }
+ },
+ "108": {
+  "id": "hydraulic-pump-6565",
+  "name": "Hydraulic gear pump",
+  "area": "hydraulics",
+  "numbers": {
+   "ring": true,
+   "size": 8.2
+  }
+ },
+ "110": {
+  "id": "dcv-6565",
+  "name": "Control valve (DCV)",
+  "area": "hydraulics"
+ },
+ "112": {
+  "id": "rear-cover-1200",
+  "name": "Rear cover",
+  "area": "lift",
+  "group": "lift-1200",
+  "numbers": {
+   "ring": false,
+   "size": 15.0
+  }
+ },
+ "116": {
+  "id": "response-valve-1200",
+  "name": "Response valve",
+  "area": "lift",
+  "group": "lift-1200",
+  "numbers": {
+   "ring": false,
+   "size": 23.2
+  }
+ },
+ "118": {
+  "id": "control-sector-1200",
+  "name": "Control sector",
+  "area": "lift",
+  "group": "lift-1200",
+  "numbers": {
+   "ring": false,
+   "size": 23.5
+  }
+ },
+ "120": {
+  "id": "rock-shaft-1200",
+  "name": "Rock shaft",
+  "area": "lift",
+  "group": "lift-1200",
+  "numbers": {
+   "ring": false,
+   "size": 15.0
+  }
+ },
+ "122": {
+  "id": "rear-cover-1200-ah",
+  "name": "Rear cover (A.H.)",
+  "area": "lift",
+  "group": "lift-1200-ah",
+  "numbers": {
+   "ring": false,
+   "size": 15.6
+  }
+ },
+ "126": {
+  "id": "response-valve-1200-ah",
+  "name": "Response valve (A.H.)",
+  "area": "lift",
+  "group": "lift-1200-ah",
+  "numbers": {
+   "ring": false,
+   "size": 14.9
+  }
+ },
+ "130": {
+  "id": "control-sector-1200-ah",
+  "name": "Control sector (A.H.)",
+  "area": "lift",
+  "group": "lift-1200-ah",
+  "numbers": {
+   "ring": false,
+   "size": 18.4
+  }
+ },
+ "132": {
+  "id": "rock-shaft-1200-ah",
+  "name": "Rock shaft (A.H.)",
+  "area": "lift",
+  "group": "lift-1200-ah",
+  "numbers": {
+   "ring": false,
+   "size": 14.9
+  },
+  "drawing": 120,
+  "note": "The catalogue prints the drawing of the response valve here; the drawing of the rock shaft (1,200 kg) has the same numbers."
+ },
+ "134": {
+  "id": "rear-cover-1800",
+  "name": "Rear cover",
+  "area": "lift",
+  "group": "lift-1800",
+  "numbers": {
+   "copy": 112,
+   "ring": false,
+   "size": 15.0
+  }
+ },
+ "138": {
+  "id": "response-valve-1800",
+  "name": "Response valve",
+  "area": "lift",
+  "group": "lift-1800",
+  "numbers": {
+   "ring": false,
+   "size": 29.9
+  }
+ },
+ "140": {
+  "id": "rock-shaft-1800",
+  "name": "Rock shaft",
+  "area": "lift",
+  "group": "lift-1800",
+  "numbers": {
+   "ring": false,
+   "size": 15.2
+  }
+ },
+ "142": {
+  "id": "control-sector-1800",
+  "name": "Control sector",
+  "area": "lift",
+  "group": "lift-1800",
+  "numbers": {
+   "copy": 118,
+   "ring": false,
+   "size": 23.5
+  }
+ },
+ "144": {
+  "id": "rear-cover-1800-ah",
+  "name": "Rear cover (A.H.)",
+  "area": "lift",
+  "group": "lift-1800-ah",
+  "numbers": {
+   "copy": 122,
+   "ring": false,
+   "size": 15.6
+  }
+ },
+ "148": {
+  "id": "response-valve-1800-ah",
+  "name": "Response valve (A.H.)",
+  "area": "lift",
+  "group": "lift-1800-ah",
+  "numbers": {
+   "copy": 126,
+   "ring": false,
+   "size": 14.9
+  }
+ },
+ "152": {
+  "id": "control-sector-1800-ah",
+  "name": "Control sector (A.H.)",
+  "area": "lift",
+  "group": "lift-1800-ah",
+  "numbers": {
+   "copy": 130,
+   "ring": false,
+   "size": 18.4
+  }
+ },
+ "154": {
+  "id": "rock-shaft-1800-ah",
+  "name": "Rock shaft (A.H.)",
+  "area": "lift",
+  "group": "lift-1800-ah",
+  "numbers": {
+   "copy": 140,
+   "ring": false,
+   "size": 15.2
+  }
+ },
+ "156": {
+  "id": "steering-mechanical",
+  "name": "Steering, mechanical",
+  "area": "steering",
+  "group": "manual",
+  "numbers": {
+   "ring": true,
+   "size": 14.5
+  }
+ },
+ "158": {
+  "id": "power-steering",
+  "name": "Power steering unit",
+  "area": "steering",
+  "group": "power"
+ },
+ "162": {
+  "id": "dashboard",
+  "name": "Dashboard",
+  "area": "controls",
+  "numbers": {
+   "ring": false,
+   "size": 16.7
+  }
+ },
+ "164": {
+  "id": "bonnet-2cyl",
+  "name": "Bonnet",
+  "area": "body"
+ },
+ "166": {
+  "id": "bonnet-3cyl",
+  "name": "Bonnet",
+  "area": "body"
+ },
+ "168": {
+  "id": "bonnet-4cyl",
+  "name": "Bonnet",
+  "area": "body"
+ },
+ "170": {
+  "id": "fuel-tank",
+  "name": "Fuel tank",
+  "area": "body",
+  "numbers": {
+   "ring": true,
+   "size": 11.0
+  }
+ },
+ "172": {
+  "id": "pedals",
+  "name": "Brake and clutch pedals",
+  "area": "controls",
+  "numbers": {
+   "ring": true,
+   "size": 8.0
+  }
+ },
+ "174": {
+  "id": "front-axle-beam-ms",
+  "name": "Front axle beam, mechanical steering",
+  "area": "front-axle",
+  "group": "manual",
+  "drive": "2wd"
+ },
+ "176": {
+  "id": "front-axle-beam-ps",
+  "name": "Front axle beam, power steering",
+  "area": "front-axle",
+  "group": "power",
+  "drive": "2wd",
+  "numbers": {
+   "ring": false,
+   "size": 15.9
+  }
+ },
+ "178": {
+  "id": "front-axle-beam-ps-adjustable",
+  "name": "Front axle beam, power steering, adjustable",
+  "area": "front-axle",
+  "group": "power",
+  "drive": "2wd"
+ },
+ "180": {
+  "id": "front-axle-beam-ps-adjustable-6565",
+  "name": "Front axle beam, power steering, adjustable",
+  "area": "front-axle",
+  "group": "power",
+  "drive": "2wd"
+ },
+ "182": {
+  "id": "front-axle-bracket-2cyl",
+  "name": "Front axle bracket",
+  "area": "front-axle",
+  "drive": "2wd",
+  "fixes": [
+   {
+    "no": "*",
+    "qty": {
+     "di6565": 0
+    }
+   }
+  ],
+  "note": "The catalogue also prints quantities for the DI-6565 here; the DI-6565 has its own bracket."
+ },
+ "184": {
+  "id": "front-axle-bracket",
+  "name": "Front axle bracket",
+  "area": "front-axle",
+  "drive": "2wd"
+ },
+ "186": {
+  "id": "front-axle-bracket-450",
+  "name": "Front axle bracket",
+  "area": "front-axle",
+  "drive": "2wd"
+ },
+ "188": {
+  "id": "front-axle-bracket-60hp",
+  "name": "Front axle bracket",
+  "area": "front-axle",
+  "drive": "2wd"
+ },
+ "190": {
+  "id": "front-axle-bracket-4wd",
+  "name": "Front axle bracket, 4WD",
+  "area": "front-axle-4wd",
+  "drive": "4wd",
+  "numbers": {
+   "ring": false,
+   "size": 27.0
+  }
+ },
+ "192": {
+  "id": "front-axle-bracket-4wd-450",
+  "name": "Front axle bracket, 4WD",
+  "area": "front-axle-4wd",
+  "drive": "4wd",
+  "numbers": {
+   "ring": false,
+   "size": 19.4
+  }
+ },
+ "194": {
+  "id": "main-reducer-354",
+  "name": "Main reducer",
+  "area": "front-axle-4wd",
+  "group": "axle-354",
+  "drive": "4wd"
+ },
+ "196": {
+  "id": "cage-354",
+  "name": "Cage",
+  "area": "front-axle-4wd",
+  "group": "axle-354",
+  "drive": "4wd"
+ },
+ "198": {
+  "id": "right-axle-beam-354",
+  "name": "Right axle beam",
+  "area": "front-axle-4wd",
+  "group": "axle-354",
+  "drive": "4wd"
+ },
+ "200": {
+  "id": "right-axle-beam-354-picture",
+  "name": "Right axle beam",
+  "area": "front-axle-4wd",
+  "group": "axle-354",
+  "drive": "4wd",
+  "numbers": {
+   "ring": false,
+   "size": 26.7
+  }
+ },
+ "202": {
+  "id": "right-axle-transmission-354",
+  "name": "Right axle transmission",
+  "area": "front-axle-4wd",
+  "group": "axle-354",
+  "drive": "4wd"
+ },
+ "204": {
+  "id": "left-axle-transmission-354",
+  "name": "Left axle transmission",
+  "area": "front-axle-4wd",
+  "group": "axle-354",
+  "drive": "4wd"
+ },
+ "206": {
+  "id": "steering-cylinder-354",
+  "name": "Steering cylinder",
+  "area": "front-axle-4wd",
+  "group": "axle-354",
+  "drive": "4wd",
+  "numbers": {
+   "ring": true,
+   "size": 8.3
+  }
+ },
+ "208": {
+  "id": "main-reducer-554",
+  "name": "Main reducer",
+  "area": "front-axle-4wd",
+  "group": "axle-554",
+  "drive": "4wd"
+ },
+ "210": {
+  "id": "right-axle-beam-554",
+  "name": "Right axle beam",
+  "area": "front-axle-4wd",
+  "group": "axle-554",
+  "drive": "4wd"
+ },
+ "212": {
+  "id": "left-axle-beam-554",
+  "name": "Left axle beam",
+  "area": "front-axle-4wd",
+  "group": "axle-554",
+  "drive": "4wd"
+ },
+ "214": {
+  "id": "left-axle-beam-354",
+  "name": "Left axle beam",
+  "area": "front-axle-4wd",
+  "group": "axle-354",
+  "drive": "4wd"
+ },
+ "216": {
+  "id": "right-axle-transmission-554",
+  "name": "Right axle transmission",
+  "area": "front-axle-4wd",
+  "group": "axle-554",
+  "drive": "4wd"
+ },
+ "218": {
+  "id": "axle-transmission-554",
+  "name": "Axle transmission",
+  "area": "front-axle-4wd",
+  "group": "axle-554",
+  "drive": "4wd"
+ },
+ "220": {
+  "id": "steering-cylinder-554",
+  "name": "Steering cylinder",
+  "area": "front-axle-4wd",
+  "group": "axle-554",
+  "drive": "4wd"
+ },
+ "222": {
+  "id": "tie-rod-554",
+  "name": "Tie rod",
+  "area": "front-axle-4wd",
+  "group": "axle-554",
+  "drive": "4wd"
+ },
+ "224": {
+  "id": "axle-housing-other",
+  "name": "Axle housing",
+  "area": "front-axle-4wd",
+  "group": "axle-other",
+  "drive": "4wd",
+  "numbers": {
+   "ring": false,
+   "size": 9.8
+  }
+ },
+ "226": {
+  "id": "steering-system-other",
+  "name": "Steering system",
+  "area": "front-axle-4wd",
+  "group": "axle-other",
+  "drive": "4wd",
+  "numbers": {
+   "ring": false,
+   "size": 8.8
+  }
+ },
+ "228": {
+  "id": "bevel-gear-set-other",
+  "name": "Bevel gear set",
+  "area": "front-axle-4wd",
+  "group": "axle-other",
+  "drive": "4wd",
+  "numbers": {
+   "ring": false,
+   "size": 10.1
+  }
+ },
+ "230": {
+  "id": "differential-other",
+  "name": "Differential",
+  "area": "front-axle-4wd",
+  "group": "axle-other",
+  "drive": "4wd",
+  "numbers": {
+   "ring": false,
+   "size": 10.1
+  }
+ },
+ "232": {
+  "id": "side-drive-other",
+  "name": "Side drive",
+  "area": "front-axle-4wd",
+  "group": "axle-other",
+  "drive": "4wd",
+  "numbers": {
+   "ring": false,
+   "size": 11.9
+  }
+ },
+ "234": {
+  "id": "wheel-hub-other",
+  "name": "Wheel hub",
+  "area": "front-axle-4wd",
+  "group": "axle-other",
+  "drive": "4wd",
+  "numbers": {
+   "ring": false,
+   "size": 13.1
+  }
+ },
+ "236": {
+  "id": "throttle",
+  "name": "Throttle",
+  "area": "controls",
+  "numbers": {
+   "ring": true,
+   "size": 9.7
+  }
+ },
+ "238": {
+  "id": "fenders-13-6-28",
+  "name": "Fenders",
+  "area": "body"
+ },
+ "240": {
+  "id": "fenders",
+  "name": "Fenders",
+  "area": "body"
+ },
+ "242": {
+  "id": "fenders-60hp",
+  "name": "Fenders",
+  "area": "body"
+ },
+ "244": {
+  "id": "canopy",
+  "name": "Canopy",
+  "area": "body"
+ },
+ "246": {
+  "id": "linkage-anchor-chain",
+  "name": "Three-point linkage, anchor chain",
+  "area": "linkage"
+ },
+ "248": {
+  "id": "linkage-1200",
+  "name": "Three-point linkage",
+  "area": "linkage"
+ },
+ "250": {
+  "id": "linkage-6565",
+  "name": "Three-point linkage",
+  "area": "linkage",
+  "numbers": {
+   "ring": true,
+   "size": 10.4
+  }
+ },
+ "252": {
+  "id": "electrical",
+  "name": "Electrical parts",
+  "area": "electrical"
+ },
+ "256": {
+  "id": "front-wheels-2wd",
+  "name": "Front wheels and tyres",
+  "area": "wheels",
+  "drive": "2wd"
+ },
+ "258": {
+  "id": "front-wheels-4wd",
+  "name": "Front wheels and tyres",
+  "area": "wheels",
+  "drive": "4wd"
+ },
+ "260": {
+  "id": "rear-wheels",
+  "name": "Rear wheels and tyres",
+  "area": "wheels"
+ }
+}

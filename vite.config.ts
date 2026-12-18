@@ -1,11 +1,12 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { loader } from './vite.loader.ts';
 import { prerender } from './vite.prerender.ts';
 
 // GLSL lives in src/shaders/*.glsl and is imported with Vite's built-in `?raw`
 // suffix, so no extra shader plugin is required.
 export default defineConfig({
-  plugins: [react(), prerender()],
+  plugins: [react(), loader(), prerender()],
   server: { port: 5173, strictPort: false },
   // Deep imports keep drei's barrel out of the bundle. Listing them lets the dev
   // server prepare them up front instead of reloading the page on first use.

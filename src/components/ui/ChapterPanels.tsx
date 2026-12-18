@@ -1,18 +1,20 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { getChapterContent, type ChapterContent } from '../../data/chapters';
-import { MACHINES } from '../../data/machines';
-import { transient, useExperienceStore, type ChapterIndex } from '../../store/useExperienceStore';
+import { transient, useExperienceStore, useStageSpec, type ChapterIndex } from '../../store/useExperienceStore';
 import { layOut, whenIdle } from '../../lib/idle';
 import { layout } from '../../lib/layout';
 import { smoothstep } from '../../lib/tracks';
 import { chapterId } from '../scroll/ScrollController';
 import { useTicker } from './useTicker';
 import { BoomVariantPanel } from './LoadChartTable';
+import { TruckTablePanel } from './LoadTable';
 import { CoolantPanel, ExhaustPanel, PowerPanel } from './EnginePanels';
 import { SceneTabs } from './SceneTabs';
+import { LeafletLink } from './Leaflet';
 import { DipperPanel } from './DipperPanel';
 import { CompactionPanel } from './CompactionPanel';
 import { AttachmentToggles } from './AttachmentToggles';
+import { CraneDrivePanel, CraneModelPanel } from './CranePanel';
 import { TractorDrivePanel, TractorModelPanel, TractorWorkPanel, useTractor } from './TractorPanel';
 
 const CHAPTERS: readonly ChapterIndex[] = [1, 2, 3, 4, 5];
@@ -31,9 +33,12 @@ function Extra({ c }: { c: ChapterContent }) {
   if (c.extra === 'coolant') return <CoolantPanel />;
   if (c.extra === 'exhaust') return <ExhaustPanel />;
   if (c.extra === 'boomVariant') return <BoomVariantPanel />;
+  if (c.extra === 'loadTable') return <TruckTablePanel />;
   if (c.extra === 'dipper') return <DipperPanel />;
   if (c.extra === 'compaction') return <CompactionPanel />;
   if (c.extra === 'attachments') return <AttachmentToggles />;
+  if (c.extra === 'craneModel') return <CraneModelPanel />;
+  if (c.extra === 'craneDrive') return <CraneDrivePanel />;
   if (c.extra === 'tractorModel') return <TractorModelPanel />;
   if (c.extra === 'tractorWork') return <TractorWorkPanel />;
   if (c.extra === 'tractorDrive') return <TractorDrivePanel />;
@@ -41,7 +46,7 @@ function Extra({ c }: { c: ChapterContent }) {
 }
 
 /** Things to switch or follow come before the figures; load charts come after them. */
-const controlsFirst = (c: ChapterContent) => !!c.scene || c.extra === 'attachments' || !!c.extra?.startsWith('tractor');
+const controlsFirst = (c: ChapterContent) => !!c.scene || c.extra === 'attachments' || /^(tractor|crane)/.test(c.extra ?? '');
 
 /**
  * Chapters 1–5. Each chapter is a section of the page with its panels inside (Chapter 2 has
@@ -55,8 +60,9 @@ const controlsFirst = (c: ChapterContent) => !!c.scene || c.extra === 'attachmen
  */
 export function ChapterPanels() {
   const product = useExperienceStore((s) => s.activeProduct);
+  const spec = useStageSpec();
   const { model, drive } = useTractor();
-  const chapters = useMemo(() => getChapterContent(MACHINES[product], model, drive), [product, model, drive]);
+  const chapters = useMemo(() => getChapterContent(spec, model, drive), [spec, model, drive]);
   // A model or drive switch keeps the panel on screen; only the figures that changed light up.
   const facts = useMemo(() => new Set(chapters.flatMap((c) => c.stats.map((s) => `${c.index}${s.label}${s.value}`))), [chapters]);
   const before = useRef({ product, facts });
@@ -138,6 +144,7 @@ export function ChapterPanels() {
                   ))}
                 </dl>
                 {!controlsFirst(c) && <Extra c={c} />}
+                {c.index === 1 && <LeafletLink />}
               </div>
             </section>
           ),
@@ -155,7 +162,7 @@ function useKeepPlace(panels: { current: (HTMLElement | null)[] }, chapters: rea
   useEffect(
     () =>
       useExperienceStore.subscribe((s, old) => {
-        if (!layout.reading || s.resetToken !== old.resetToken || (s.tractor === old.tractor && s.drive === old.drive)) return;
+        if (!layout.reading || s.resetToken !== old.resetToken || (s.tractor === old.tractor && s.drive === old.drive && s.crane === old.crane)) return;
         const el = panels.current.find((p) => p && p.getBoundingClientRect().bottom > layout.rest + 24);
         held.current = el ? { el, top: el.getBoundingClientRect().top } : null;
       }),

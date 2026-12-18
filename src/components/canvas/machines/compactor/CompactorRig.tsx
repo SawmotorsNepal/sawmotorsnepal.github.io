@@ -20,6 +20,7 @@ import { groundState } from '../../Ground';
 import { compactPhaseIndex, COMPACTOR_TRACKS, vibrationAt } from './compactorChoreography';
 import { Drum, DrumMotor, DrumYoke, RearModule } from './CompactorBody';
 import { AIR_CLEANER, compactorLayout, ENGINE, STACK, STACK_HEIGHT } from './compactorLayout';
+import { piece } from '../../explorer/piece';
 
 /**
  * FORMA FSD 115 / FSD 124 — single-drum vibratory soil compactor, modelled on the side
@@ -182,46 +183,56 @@ export default function CompactorRig({ spec }: { spec: CompactorSpec }) {
               {/* ═════════════ REAR MODULE ═════════════ */}
               <RearModule L={L} closedCab={closedCab} />
               <EngineBay position={ENGINE.position} scale={ENGINE.scale} facing={-1} stack={{ base: STACK, height: STACK_HEIGHT, bend: 0 }} airCleaner={AIR_CLEANER} ats />
-              <mesh geometry={geo.box(0.36, 0.34, 1.16, 0.06)} material={mats.graphite} position={[L.rearX, L.tyreR, 0]} />
-              <mesh geometry={geo.sphere(0.25, 28)} material={mats.graphite} position={[L.rearX, L.tyreR, 0]} />
-              {zs.map((s) => (
-                <mesh key={s} geometry={geo.cylZ(0.22, 0.2, 32)} material={mats.graphite} position={[L.rearX, L.tyreR, s * (L.tyreZ - 0.24)]} />
-              ))}
-              <WheelSet
-                wheels={zs.map((s) => ({ x: L.rearX, y: L.tyreR, z: s * L.tyreZ, mirror: s < 0 }))}
-                diameter={L.tyre.diameterM}
-                width={L.tyre.widthM}
-                pattern="diamond"
-                rimRatio={0.47}
-                getRoll={getRoll}
-              />
+              <group userData={piece('drive:rear-axle')}>
+                <mesh geometry={geo.box(0.36, 0.34, 1.16, 0.06)} material={mats.graphite} position={[L.rearX, L.tyreR, 0]} />
+                <mesh geometry={geo.sphere(0.25, 28)} material={mats.graphite} position={[L.rearX, L.tyreR, 0]} />
+                {zs.map((s) => (
+                  <mesh key={s} geometry={geo.cylZ(0.22, 0.2, 32)} material={mats.graphite} position={[L.rearX, L.tyreR, s * (L.tyreZ - 0.24)]} />
+                ))}
+              </group>
+              <group userData={piece('wheels:tyres')}>
+                <WheelSet
+                  wheels={zs.map((s) => ({ x: L.rearX, y: L.tyreR, z: s * L.tyreZ, mirror: s < 0 }))}
+                  diameter={L.tyre.diameterM}
+                  width={L.tyre.widthM}
+                  pattern="diamond"
+                  rimRatio={0.47}
+                  getRoll={getRoll}
+                />
+              </group>
 
-              {/* joint: forked plates and the pin */}
-              {[0.55, 1.01].map((y) => (
-                <mesh key={y} geometry={plate([[-0.42, -0.3], [-0.04, -0.17, 0.04], ...arcPoints(0, 0, 0.165, -80, 80, 10), [-0.04, 0.17, 0.04], [-0.42, 0.3]], 0.06, { bevel: 0.01 })} material={mats.paint} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]} />
-              ))}
-              <mesh geometry={geo.cylY0(0.07, 0.58, 28)} material={mats.steel} position={[0, 0.49, 0]} />
+              <group userData={piece('frames:joint')}>
+                {/* joint: forked plates and the pin */}
+                {[0.55, 1.01].map((y) => (
+                  <mesh key={y} geometry={plate([[-0.42, -0.3], [-0.04, -0.17, 0.04], ...arcPoints(0, 0, 0.165, -80, 80, 10), [-0.04, 0.17, 0.04], [-0.42, 0.3]], 0.06, { bevel: 0.01 })} material={mats.paint} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]} />
+                ))}
+                <mesh geometry={geo.cylY0(0.07, 0.58, 28)} material={mats.steel} position={[0, 0.49, 0]} />
+              </group>
 
               {/* ═════════════ HYDRAULICS ═════════════ */}
-              {/* pumps on the engine, then the three circuits */}
-              <mesh geometry={geo.box(0.3, 0.24, 0.26, 0.04)} material={mats.graphite} position={pump} />
-              <Hose circuit="supply" radius={0.026} points={[[-1.5, 1.22, 0.1], [-1.25, 1.12, 0.08], [pump[0] - 0.1, pump[1] + 0.06, 0.06]]} />
-              {zs.map((s) => (
-                <Hose key={`tr${s}`} circuit="travel" radius={0.03} points={[[pump[0], pump[1] - 0.06, s * 0.08], [-1.12, 0.82, s * 0.16], [L.rearX + 0.12, L.tyreR + 0.1, s * 0.12]]} />
-              ))}
-              {zs.map((s) => (
-                <Hose key={`vb${s}`} circuit="vibration" radius={0.026} points={[[pump[0] + 0.12, pump[1], s * 0.05], [-0.6, 1.12, 0.16 + s * 0.04], [-0.2, 1.17, 0.12 + s * 0.03], [0, 1.16, s * 0.035]]} />
-              ))}
-              {L.driven && zs.map((s) => <Hose key={`td${s}`} circuit="travel" radius={0.022} points={[[pump[0] + 0.1, pump[1] - 0.04, s * 0.1], [-0.6, 1.02, -0.2 + s * 0.04], [-0.2, 1.1, -0.12 + s * 0.03], [0, 1.1, -0.05 + s * 0.03]]} />)}
-              {zs.map((s) => (
-                <Hose key={`st${s}`} circuit="steering" radius={0.016} points={[[pump[0] + 0.14, pump[1] + 0.04, s * 0.1], [-0.7, 0.96, s * 0.3], [-0.5, 0.84, s * 0.36]]} />
-              ))}
-              {zs.map((s, i) => (
-                <HydraulicCylinder key={s} ref={(h) => void (steerCyl.current[i] = h)} radius={0.048} barrelLength={STEER.barrelLength} rodLength={STEER.rodLength} circuit="steering" />
-              ))}
+              <group userData={piece('drive:pumps-and-hoses')}>
+                {/* pumps on the engine, then the three circuits */}
+                <mesh geometry={geo.box(0.3, 0.24, 0.26, 0.04)} material={mats.graphite} position={pump} />
+                <Hose circuit="supply" radius={0.026} points={[[-1.5, 1.22, 0.1], [-1.25, 1.12, 0.08], [pump[0] - 0.1, pump[1] + 0.06, 0.06]]} />
+                {zs.map((s) => (
+                  <Hose key={`tr${s}`} circuit="travel" radius={0.03} points={[[pump[0], pump[1] - 0.06, s * 0.08], [-1.12, 0.82, s * 0.16], [L.rearX + 0.12, L.tyreR + 0.1, s * 0.12]]} />
+                ))}
+                {zs.map((s) => (
+                  <Hose key={`vb${s}`} circuit="vibration" radius={0.026} points={[[pump[0] + 0.12, pump[1], s * 0.05], [-0.6, 1.12, 0.16 + s * 0.04], [-0.2, 1.17, 0.12 + s * 0.03], [0, 1.16, s * 0.035]]} />
+                ))}
+                {L.driven && zs.map((s) => <Hose key={`td${s}`} circuit="travel" radius={0.022} points={[[pump[0] + 0.1, pump[1] - 0.04, s * 0.1], [-0.6, 1.02, -0.2 + s * 0.04], [-0.2, 1.1, -0.12 + s * 0.03], [0, 1.1, -0.05 + s * 0.03]]} />)}
+                {zs.map((s) => (
+                  <Hose key={`st${s}`} circuit="steering" radius={0.016} points={[[pump[0] + 0.14, pump[1] + 0.04, s * 0.1], [-0.7, 0.96, s * 0.3], [-0.5, 0.84, s * 0.36]]} />
+                ))}
+              </group>
+              <group userData={piece('steering:cylinders')}>
+                {zs.map((s, i) => (
+                  <HydraulicCylinder key={s} ref={(h) => void (steerCyl.current[i] = h)} radius={0.048} barrelLength={STEER.barrelLength} rodLength={STEER.rodLength} circuit="steering" />
+                ))}
+              </group>
 
               {/* ═════════════ FRONT MODULE ═════════════ */}
-              <group ref={front} userData={PIVOT}>
+              <group ref={front} userData={{ ...PIVOT, piece: 'frames:front' }}>
                 <group position={[0, JOINT_Y, 0]}>
                   <group ref={tilt} userData={PIVOT}>
                     <group position={[0, -JOINT_Y, 0]}>
@@ -233,10 +244,14 @@ export default function CompactorRig({ spec }: { spec: CompactorSpec }) {
                         zs.map((s) => (
                           <Hose key={`tf${s}`} circuit="travel" radius={0.022} points={[[0, 1.1, -0.05 + s * 0.03], [0.24, 1.1, -0.34 + s * 0.04], [0.5, 1.1, -0.82 + s * 0.03], [0.74, 1.02, -1.0 + s * 0.02], [L.drumX - 0.5, 0.9, -1.02], [L.drumX - 0.08, L.drumR + s * 0.05, -1.02]]} />
                         ))}
-                      {L.driven && <DrumMotor L={L} />}
+                      {L.driven && (
+                        <group userData={piece('drive:drum-motor')}>
+                          <DrumMotor L={L} />
+                        </group>
+                      )}
 
                       {/* the drum hangs in its rubber mounts, so only this group shakes */}
-                      <group ref={shake} userData={QUIET_PIVOT} position={[L.drumX, L.drumR, 0]}>
+                      <group ref={shake} userData={{ ...QUIET_PIVOT, piece: 'drum:drum' }} position={[L.drumX, L.drumR, 0]}>
                         <group ref={drum} userData={PIVOT}>
                           <Drum L={L} pads={drumType === 'pd' ? spec.pads : null} />
                         </group>

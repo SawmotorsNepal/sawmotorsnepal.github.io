@@ -6,3 +6,9 @@ dist
 # Stays on this PC: backups and working notes
 _backup-*/
 OPEN-ITEMS.md
+
+# Pages of the parts catalogue drawn once by tools/parts/catalogue.py
+tools/parts/.cache/
+# The price list workbook made by tools/parts/make_workbook.py: uploaded to Google Sheets, not published here
+tools/parts/out/
+__pycache__/

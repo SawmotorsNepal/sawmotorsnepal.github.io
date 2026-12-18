@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { COMPANY, whatsApp } from '../../data/company';
+import { COMPANY } from '../../data/company';
 import { follow } from '../../lib/navigate';
 import { ContactDetails } from '../ui/Contact';
 import { Arrow } from '../ui/icons';
@@ -62,18 +62,19 @@ export function HomeCompany() {
                 <LoopPicture name={`service-${s.id}`} className="services__picture" width={720} height={480} />
                 <h3 className="t-display">{s.name}</h3>
                 <p>{s.ask}</p>
-                <button className="services__ask" onClick={() => ask(s.need)}>
-                  {s.action} <Arrow />
-                </button>
+                <div className="services__actions">
+                  {s.id === 'parts' && (
+                    <a className="services__ask" {...follow({ page: 'parts' })}>
+                      Find your part <Arrow />
+                    </a>
+                  )}
+                  <button className="services__ask" onClick={() => ask(s.need)}>
+                    {s.action} <Arrow />
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
-          <p className="services__more">
-            Also on request from FORMA: {COMPANY.onRequest.map((m) => m.replace(' ', '\u00a0')).join(', ')}.{' '}
-            <a href={whatsApp(`Hello ${COMPANY.name},\nWhich of these FORMA machines can you supply? ${COMPANY.onRequest.join(', ')}`)} target="_blank" rel="noopener noreferrer">
-              Ask about availability
-            </a>
-          </p>
         </div>
       </section>
 

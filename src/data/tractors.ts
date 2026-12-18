@@ -1,8 +1,9 @@
+import type { CylinderCount } from '../lib/engineCycle';
 import { grouped } from '../lib/text';
 import type { MachineIdentity } from './machines';
 
 /**
- * ACE tractor dataset: ten models in four power classes. Every figure comes from the
+ * ACE tractor dataset: twelve models in four power classes. Every figure comes from the
  * model's leaflet and was checked against the page twice. A figure the leaflet does not
  * print is left out here and shown as a dash. Lengths are in millimetres, also where the
  * leaflet prints metres, so nothing is rounded.
@@ -16,18 +17,24 @@ import type { MachineIdentity } from './machines';
  *    model, so the columns are probably swapped. Not published until ACE confirms.
  *  - VEER 3000: no gearbox, speeds, lift capacity, turning circle, clearance or refill
  *    figures. The battery unit is misprinted as "AW", and no alternator amps are given.
+ *  - DI 305 NG and DI 854 NG: ACE's own leaflets in Hindi (09/21), from ace-cranes.com. They
+ *    print the turning radius. The DI 305 NG has two, "2.94 m 3.2 m (with brakes)", without
+ *    saying which side or whether the second one is meant without brakes; both are shown. Its
+ *    130 Nm are printed as torque at the PTO.
+ *  - DI 305 NG (2 cylinders) and DI 350 NG (3 cylinders) are easily mixed up, so lists that
+ *    hold both name the cylinders.
  */
 
 export type TractorId = 'ace26' | 'ace50' | 'ace75' | 'ace98';
-export type TractorModelId = 'veer3000' | 'di350' | 'di450' | 'di550' | 'di6565' | 'ace6500' | 'ace7575' | 'di7500' | 'ace9000' | 'ace100';
+export type TractorModelId = 'veer3000' | 'di305' | 'di854' | 'di350' | 'di450' | 'di550' | 'di6565' | 'ace6500' | 'ace7575' | 'di7500' | 'ace9000' | 'ace100';
 export type DriveType = '2wd' | '4wd';
 
 export interface TractorEngine {
   make: string;
   model: string;
   powerHp: number;
-  powerKw: number;
-  cylinders: 3 | 4;
+  powerKw?: number;
+  cylinders: CylinderCount;
   /** As printed; the VEER 3000 leaflet does not say. */
   aspiration?: string;
   turbo: boolean;
@@ -35,8 +42,8 @@ export interface TractorEngine {
   strokeMm: number;
   displacementCc: number;
   ratedRpm?: number;
-  maxTorqueNm: number;
-  maxTorqueRpm: string;
+  maxTorqueNm?: number;
+  maxTorqueRpm?: string;
   idle?: string;
   coldStartKit: boolean;
 }
@@ -44,6 +51,7 @@ export interface TractorEngine {
 /** Figures that depend on the driven axles. */
 export interface DriveFigures {
   weightKg: number;
+  weightNote?: string;
   wheelbaseMm: number;
   lengthMm: number;
   widthMm?: number;
@@ -52,20 +60,23 @@ export interface DriveFigures {
   clearanceMm?: number;
   /** Left out on the VEER 3000, whose leaflet does not say. */
   steering?: string;
-  tyres: { front: string; rear: string; rearOption?: string };
+  /** Ply ratings stand apart from the size, where a leaflet prints them. */
+  tyres: { front: string; rear: string; rearOption?: string; ply?: readonly [front: string, rear: string] };
   /** One value, or the smallest and the largest setting. */
-  trackMm: { front: readonly number[]; rear: readonly number[] };
+  trackMm?: { front: readonly number[]; rear: readonly number[] };
   /** Turning diameter, steering left and right. */
   turningMm: { withBrakes?: LeftRight; withoutBrakes?: LeftRight };
   steeringOilL?: number;
   hydraulicOilL?: number;
   hydraulicOilNote?: string;
-  frontWeight: string;
+  frontWeight?: string;
 }
 
 export interface LeftRight {
   l: number;
   r: number;
+  /** As printed, where the leaflet gives the radius and no side. The diameters follow from it. */
+  radiusM?: readonly number[];
 }
 
 export interface TractorModel {
@@ -80,14 +91,15 @@ export interface TractorModel {
   leaflet: string;
   engine: TractorEngine;
   clutch: string;
-  gears?: { forward: number; reverse: number; type: string };
+  gears?: { forward: number; reverse: number; type?: string };
+  finalDrive?: string;
   diffLock?: string;
   frontAxle?: string;
-  pto: { speeds: string; rpm: number; actuation: string; hp?: number };
-  speed?: { min: string; max: string; atRpm: number; note?: string };
-  brakes: { service: string; actuation?: string; parking: string };
+  pto: { speeds: string; rpm: number; actuation?: string; hp?: number; torqueNm?: number; splines?: number };
+  speed?: { min: string; max: string; atRpm?: number; note?: string; reverse?: { min: string; max: string } };
+  brakes: { service: string; actuation?: string; parking?: string };
   hydraulics: { draftControl: string; linkage?: string; spoolValves?: string; auxiliary?: string; liftKg?: readonly number[]; pumpLpm?: number; system?: string };
-  electrical: { battery: string; alternator: string; socket: string; dcv?: string };
+  electrical: { battery: string; alternator: string; socket?: string; dcv?: string };
   fuelTankL?: number;
   engineOilL?: number;
   trailerHitch?: string;
@@ -98,6 +110,8 @@ export interface TractorModel {
   rearWeight?: string;
   features?: readonly string[];
   suitableFor?: readonly string[];
+  /** Width of the rotavator that the leaflet recommends, in feet: the tool shown in Chapter 3. */
+  rotavatorFt?: number;
   drives: Partial<Record<DriveType, DriveFigures>>;
   /** How the 3D model is dressed; read off the cover photo. */
   look: {
@@ -143,6 +157,7 @@ const VEER_3000: TractorModel = {
   rearWeight: 'No',
   features: ['High torque', 'Faster acceleration', 'Projector head lamps', 'Oil immersed brakes', 'Down draft exhaust', 'LED DRL guide lights'],
   suitableFor: ['3ft rotavator', '5 tyne cultivator', '6x4x2 trolley', 'Sprayer suitable for 26HP'],
+  rotavatorFt: 3,
   drives: {
     '4wd': {
       weightKg: 1000,
@@ -157,6 +172,81 @@ const VEER_3000: TractorModel = {
     },
   },
   look: { livery: 'orange', station: 'open', fender: 'round', weights: { count: 3, standard: false } },
+};
+
+/** What the DI 305 NG and the DI 854 NG have in common: their leaflets are of one series (09/21). */
+const LIGHT_NG = {
+  clutch: 'Single dry clutch, 280 mm',
+  gears: { forward: 8, reverse: 2 },
+  finalDrive: 'Direct rear axle',
+  frontAxle: 'Rigid',
+  speed: { min: '2.29', max: '27.78', note: 'with 12.4x28 tyres', reverse: { min: '2.86', max: '11.31' } },
+  hydraulics: { draftControl: 'Automatic depth and draft control, live hydraulics, with mix mode', liftKg: [1200] },
+  electrical: { battery: '12 V, 75 Ah, maintenance free', alternator: '12 V, 42 A' },
+  fuelTankL: 55,
+  look: { livery: 'blue', station: 'open', fender: 'flat', weights: { count: 0, standard: false } },
+} as const;
+
+/** Captions of the pictures in both leaflets. */
+const LIGHT_FEATURES = ['Dry type air cleaner', 'Meter console', '1800 rpm: high torque, less engine wear', 'High fuel efficiency'] as const;
+
+const DI_305: TractorModel = {
+  ...LIGHT_NG,
+  id: 'di305',
+  slug: 'di-305-ng',
+  name: 'DI 305 NG',
+  short: '305',
+  highlight: 'Two large cylinders at a low engine speed, made for haulage',
+  leaflet: 'Tractor/DI-305/9/21',
+  engine: { make: 'ACE', model: 'A25', powerHp: 25.7, cylinders: 2, aspiration: 'Naturally aspirated', turbo: false, boreMm: 105, strokeMm: 118, displacementCc: 2044, ratedRpm: 1800, coldStartKit: false },
+  pto: { speeds: '540', rpm: 540, hp: 23.8, torqueNm: 130, splines: 6 },
+  brakes: { service: 'Dry disc brakes (serviceable)' },
+  features: LIGHT_FEATURES,
+  suitableFor: ['Heavy haulage'],
+  drives: {
+    '2wd': {
+      weightKg: 1780,
+      weightNote: 'with oil',
+      wheelbaseMm: 1855,
+      lengthMm: 3550,
+      widthMm: 1700,
+      heightMm: 2270,
+      clearanceMm: 395,
+      steering: 'Single drop arm',
+      tyres: { front: '6.00x16', rear: '12.4x28', ply: ['8 PR', '12 PR'] },
+      turningMm: { withBrakes: { l: 6400, r: 5880, radiusM: [2.94, 3.2] } },
+    },
+  },
+};
+
+const DI_854: TractorModel = {
+  ...LIGHT_NG,
+  id: 'di854',
+  slug: 'di-854-ng',
+  name: 'DI 854 NG',
+  short: '854',
+  highlight: 'A big tractor for a small farm, strong enough for a 6 ft rotavator',
+  leaflet: 'Tractor/DI-854/9/21',
+  engine: { make: 'ACE', model: 'A30', powerHp: 32, cylinders: 3, aspiration: 'Naturally aspirated', turbo: false, boreMm: 105, strokeMm: 110, displacementCc: 2858, ratedRpm: 1800, maxTorqueNm: 155, coldStartKit: false },
+  pto: { speeds: '540', rpm: 540, splines: 6 },
+  brakes: { service: 'Dry disc brakes (serviceable) / oil immersed disc brakes (optional)' },
+  features: LIGHT_FEATURES,
+  suitableFor: ['6 ft rotavator', 'Haulage'],
+  rotavatorFt: 6,
+  drives: {
+    '2wd': {
+      weightKg: 1920,
+      weightNote: 'with oil',
+      wheelbaseMm: 1960,
+      lengthMm: 3650,
+      widthMm: 1700,
+      heightMm: 2300,
+      clearanceMm: 395,
+      steering: 'Single drop arm',
+      tyres: { front: '6.00x16', rear: '12.4x28', rearOption: '13.6x28' },
+      turningMm: { withBrakes: { l: 6200, r: 6200, radiusM: [3.1] } },
+    },
+  },
 };
 
 const DI_350: TractorModel = {
@@ -667,7 +757,7 @@ const product = (id: TractorId, short: string, model: string, type: string, mode
 });
 
 export const TRACTORS: Record<TractorId, TractorSpec> = {
-  ace26: product('ace26', '26 HP', '26 HP', 'Compact', [VEER_3000]),
+  ace26: product('ace26', '32 HP', '26–32 HP', 'Compact', [VEER_3000, DI_305, DI_854]),
   ace50: product('ace50', '50 HP', '40–50 HP', 'Utility', [DI_350, DI_450, DI_550]),
   ace75: product('ace75', '75 HP', '60–75 HP', 'Mid-range', [DI_6565, ACE_6500, ACE_7575, DI_7500]),
   ace98: product('ace98', '98 HP', '88–98 HP', 'High power', [ACE_9000, ACE_100]),
@@ -691,8 +781,18 @@ export const metres = (mm: number): string => `${mm / 1000}${NB}m`;
 export const span = (mm: readonly number[]): string => `${mm.map((v) => grouped(v)).join('–')}${NB}mm`;
 export const gearsText = (m: TractorModel): string | undefined => m.gears && `${m.gears.forward}F + ${m.gears.reverse}R`;
 export const liftText = (m: TractorModel): string | undefined => m.hydraulics.liftKg && `${m.hydraulics.liftKg.map(grouped).join(' / ')}${NB}kg`;
-export const leftRight = (d: LeftRight | undefined): string | undefined => d && `${d.l / 1000}${NB}m (L) / ${d.r / 1000}${NB}m (R)`;
+export const leftRight = (d: LeftRight | undefined): string | undefined =>
+  d && (d.radiusM ? `${diameters(d)}${NB}m (radius ${d.radiusM.join(' / ')}${NB}m)` : `${d.l / 1000}${NB}m (L) / ${d.r / 1000}${NB}m (R)`);
+/** Both diameters of a leaflet that names no side, smallest first: "5.88 / 6.4". */
+export const diameters = (d: LeftRight): string => [...new Set([d.r, d.l])].map((mm) => mm / 1000).join(' / ');
 export const speedText = (m: TractorModel): string | undefined => m.speed && `${m.speed.min} to ${m.speed.max}${NB}km/h`;
+/** "2.40 to 28.71 km/h @ 1800 rpm (with 13.6x28 tyres)" */
+export const speedNote = (m: TractorModel): string | undefined => m.speed && `${speedText(m)}${m.speed.atRpm ? ` @${NB}${m.speed.atRpm}${NB}rpm` : ''}${m.speed.note ? ` (${m.speed.note})` : ''}`;
+export const reverseText = (m: TractorModel): string | undefined => m.speed?.reverse && `${m.speed.reverse.min} to ${m.speed.reverse.max}${NB}km/h`;
+export const weightText = (f: DriveFigures): string => `${grouped(f.weightKg)}${NB}kg${f.weightNote ? ` (${f.weightNote})` : ''}`;
+export const frontTyres = ({ tyres: t }: DriveFigures): string => `${t.front}${t.ply ? `, ${t.ply[0]}` : ''}`;
+export const rearTyres = ({ tyres: t }: DriveFigures): string => `${t.rear}${t.ply ? `, ${t.ply[1]}` : ''}${t.rearOption ? ` (optional ${t.rearOption})` : ''}`;
+export const cylindersText = (m: TractorModel): string => `${m.engine.cylinders} cylinders`;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Tyres: nominal size of the procedural wheels, derived from the size code
@@ -715,6 +815,7 @@ const TYRES: Record<string, TyreRig> = {
   '9.5-24': tyre(1.05, 0.241, 24),
   '11.2-24': tyre(1.105, 0.284, 24),
   '12.4-24': tyre(1.16, 0.315, 24),
+  '12.4-28': tyre(1.26, 0.315, 28),
   '13.6-28': tyre(1.31, 0.345, 28),
   '14.9-28': tyre(1.365, 0.378, 28),
   '16.9-28': tyre(1.43, 0.429, 28),

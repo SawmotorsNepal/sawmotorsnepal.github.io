@@ -8,6 +8,10 @@
     <meta name="description" content="SAW Motors is the authorised partner for ACE Tractors and FORMA in Nepal: sales, spare parts, service and repair, and rental." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- The spare parts pages are loaded as pages: fetch one when a link to it is about to be used. -->
+    <script type="speculationrules">
+      { "prefetch": [{ "where": { "href_matches": "/parts/*" }, "eagerness": "moderate" }] }
+    </script>
     <script>
       // Runs before the app: every visit starts where its address says, and a button pressed
       // while the app is still loading is kept and replayed by App.tsx. Links work by themselves.

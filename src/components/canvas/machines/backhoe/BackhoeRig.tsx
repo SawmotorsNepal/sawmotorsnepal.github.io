@@ -35,6 +35,7 @@ import { BackhoeBody } from './BackhoeBody';
 import { linkOutline, LoaderBucket, RearTool } from './BackhoeTools';
 import { AIR_CLEANER, backhoeLayout, STACK, STACK_HEIGHT } from './layout';
 import { liftCylinder, loaderPose, LOADER_ARM, range, stroke, TIPPING, tippingPose, TOWER } from './linkage';
+import { piece } from '../../explorer/piece';
 
 /**
  * FORMA FBL 96 / FBL 100 — 4x4 backhoe loader, modelled on the 08/25 leaflet: cream body,
@@ -404,13 +405,15 @@ export default function BackhoeRig({ spec }: { spec: BackhoeSpec }) {
         <EngineBay position={[0.53, 0.76, 0]} scale={0.74} facing={1} stack={{ base: STACK, height: STACK_HEIGHT, bend: 0 }} airCleaner={AIR_CLEANER} ats={false} />
 
         {/* ═════════════ WHEELS AND AXLES ═════════════ */}
-        <WheelSet wheels={zs.map((s) => ({ x: L.rearX, y: L.rearWheelY, z: s * (D.trackRearM / 2), mirror: s < 0 }))} diameter={rT.diameterM} width={rT.widthM} pattern="traction" getRoll={getRoll} />
-        <group ref={frontAxle} userData={PIVOT} position={[L.frontX, L.Rf, 0]}>
+        <group userData={piece('wheels:rear')}>
+          <WheelSet wheels={zs.map((s) => ({ x: L.rearX, y: L.rearWheelY, z: s * (D.trackRearM / 2), mirror: s < 0 }))} diameter={rT.diameterM} width={rT.widthM} pattern="traction" getRoll={getRoll} />
+        </group>
+        <group ref={frontAxle} userData={{ ...PIVOT, piece: 'axles:front' }} position={[L.frontX, L.Rf, 0]}>
           <mesh geometry={plate([[-0.75, -0.06, 0.05], [-0.2, -0.13, 0.1], [0.2, -0.13, 0.1], [0.75, -0.06, 0.05], [0.75, 0.06, 0.05], [0.2, 0.12, 0.1], [-0.2, 0.12, 0.1], [-0.75, 0.06, 0.05]], 0.2, { bevel: 0.03 })} material={mats.graphite} rotation={[0, Math.PI / 2, 0]} />
           <mesh geometry={geo.sphere(0.17, 24)} material={mats.graphite} />
           <mesh geometry={geo.cylZ(0.09, 0.42, 24)} material={mats.steel} rotation={[0, Math.PI / 2, 0]} />
           {zs.map((s, i) => (
-            <group key={s} ref={(el) => void (steered.current[i] = el)} userData={PIVOT} position={[0, 0, s * (D.trackFrontM / 2)]}>
+            <group key={s} ref={(el) => void (steered.current[i] = el)} userData={{ ...PIVOT, piece: 'wheels:front' }} position={[0, 0, s * (D.trackFrontM / 2)]}>
               <mesh geometry={geo.cylZ(0.15, 0.2, 24)} material={mats.graphite} position={[0, 0, -s * 0.16]} />
               <WheelSet wheels={[{ x: 0, y: 0, z: 0, mirror: s < 0 }]} diameter={fT.diameterM} width={fT.widthM} pattern="traction" getRoll={getRoll} />
             </group>
@@ -418,7 +421,7 @@ export default function BackhoeRig({ spec }: { spec: BackhoeSpec }) {
         </group>
 
         {/* ═════════════ LOADER ═════════════ */}
-        <group ref={loaderArm} userData={PIVOT} position={[P0[0], P0[1], 0]}>
+        <group ref={loaderArm} userData={{ ...PIVOT, piece: 'loader:arms' }} position={[P0[0], P0[1], 0]}>
           {zs.map((s) => (
             <group key={s} position={[0, 0, s * ARM_Z]}>
               <mesh geometry={plate(LOADER_ARM_OUTLINE, 0.11, { bevel: 0.014 })} material={mats.paint} />
@@ -475,21 +478,23 @@ export default function BackhoeRig({ spec }: { spec: BackhoeSpec }) {
           {zs.map((s) => (
             <Hose key={`ah${s}`} circuit="loader" radius={0.014} points={[[0, 0.08, s * 0.54], [0.45, 0.4, s * 0.55], [0.85, 0.62, s * 0.55], [1.05, 0.7, s * 0.58]]} />
           ))}
-          <group ref={loaderBucket} userData={PIVOT} position={[ARM, 0, 0]}>
+          <group ref={loaderBucket} userData={{ ...PIVOT, piece: 'loader:bucket' }} position={[ARM, 0, 0]}>
             <LoaderBucket width={D.widthOverBucketM} tool={loaderTool} armZ={ARM_Z} />
           </group>
         </group>
-        <group ref={rod} userData={PIVOT} position={[P0[0] + TOWER.rod[0], P0[1] + TOWER.rod[1], 0]}>
+        <group ref={rod} userData={{ ...PIVOT, piece: 'loader:rods' }} position={[P0[0] + TOWER.rod[0], P0[1] + TOWER.rod[1], 0]}>
           {zs.map((s) => (
             <mesh key={s} geometry={geo.cyl(0.034, 0.034, LOADER_ARM.rodLength, 20)} material={mats.blackGloss} position={[LOADER_ARM.rodLength / 2, 0, s * ARM_Z]} rotation={[0, 0, Math.PI / 2]} />
           ))}
         </group>
-        {zs.map((s, i) => (
-          <HydraulicCylinder key={`lc${s}`} ref={(h) => void (liftCyl.current[i] = h)} radius={0.06} barrelLength={CYL.lift.barrelLength} rodLength={CYL.lift.rodLength} circuit="loader" />
-        ))}
+        <group userData={piece('loader:lift-cylinders')}>
+          {zs.map((s, i) => (
+            <HydraulicCylinder key={`lc${s}`} ref={(h) => void (liftCyl.current[i] = h)} radius={0.06} barrelLength={CYL.lift.barrelLength} rodLength={CYL.lift.rodLength} circuit="loader" />
+          ))}
+        </group>
 
         {/* ═════════════ STABILIZER LEGS ═════════════ */}
-        <group ref={legs} userData={PIVOT}>
+        <group ref={legs} userData={{ ...PIVOT, piece: 'stabilizers:legs' }}>
           {zs.map((s) => (
             <group key={s} position={[L.stabX, 0, s * L.stabZ]}>
               <mesh geometry={geo.box(0.15, 1.0, 0.17, 0.02)} material={mats.paint} position={[0, 0.88, 0]} />
@@ -499,20 +504,22 @@ export default function BackhoeRig({ spec }: { spec: BackhoeSpec }) {
           ))}
         </group>
 
-        {/* ═════════════ HOSES (chassis) ═════════════ */}
-        <Hose circuit="supply" radius={0.026} points={[[0.5, 0.9, 0.05], [0.0, 1.02, -0.22], [-0.5, 1.06, -0.26]]} />
-        <Hose circuit="supply" radius={0.026} points={[[-0.5, 1.06, -0.26], [-1.1, 1.16, -0.28], [-1.75, 1.3, -0.16], [L.frameX + 0.06, 1.5, 0]]} />
-        {zs.map((s) => (
-          <group key={`ch${s}`}>
-            <Hose circuit="loader" radius={0.018} points={[[-0.5, 1.06, -0.26], [-0.2, 1.08, s * 0.36], [0.02, 1.14, s * 0.56], [P0[0] + TOWER.lift[0], P0[1] + TOWER.lift[1] + 0.05, s * 0.6]]} />
-            <Hose circuit="loader" radius={0.014} points={[[0.02, 1.14, s * 0.56], [0.06, 1.5, s * 0.5], [P0[0], P0[1] + 0.08, s * 0.54]]} />
-            <Hose circuit="support" radius={0.016} points={[[L.frameX + 0.06, 1.5, 0], [L.frameX + 0.08, 1.56, s * 0.4], [L.stabX + 0.06, 1.62, s * 0.8], [L.stabX, 1.62, s * L.stabZ]]} />
-          </group>
-        ))}
-        <Hose circuit="steering" radius={0.018} points={[[-0.5, 1.06, -0.26], [0.3, 0.8, -0.24], [L.frontX - 0.1, L.Rf + 0.16, -0.1]]} />
+        <group userData={piece('hydraulics:lines')}>
+          {/* ═════════════ HOSES (chassis) ═════════════ */}
+          <Hose circuit="supply" radius={0.026} points={[[0.5, 0.9, 0.05], [0.0, 1.02, -0.22], [-0.5, 1.06, -0.26]]} />
+          <Hose circuit="supply" radius={0.026} points={[[-0.5, 1.06, -0.26], [-1.1, 1.16, -0.28], [-1.75, 1.3, -0.16], [L.frameX + 0.06, 1.5, 0]]} />
+          {zs.map((s) => (
+            <group key={`ch${s}`}>
+              <Hose circuit="loader" radius={0.018} points={[[-0.5, 1.06, -0.26], [-0.2, 1.08, s * 0.36], [0.02, 1.14, s * 0.56], [P0[0] + TOWER.lift[0], P0[1] + TOWER.lift[1] + 0.05, s * 0.6]]} />
+              <Hose circuit="loader" radius={0.014} points={[[0.02, 1.14, s * 0.56], [0.06, 1.5, s * 0.5], [P0[0], P0[1] + 0.08, s * 0.54]]} />
+              <Hose circuit="support" radius={0.016} points={[[L.frameX + 0.06, 1.5, 0], [L.frameX + 0.08, 1.56, s * 0.4], [L.stabX + 0.06, 1.62, s * 0.8], [L.stabX, 1.62, s * L.stabZ]]} />
+            </group>
+          ))}
+          <Hose circuit="steering" radius={0.018} points={[[-0.5, 1.06, -0.26], [0.3, 0.8, -0.24], [L.frontX - 0.1, L.Rf + 0.16, -0.1]]} />
+        </group>
 
         {/* ═════════════ KING POST, SWING FRAME, ARM ═════════════ */}
-        <group ref={kingPost} userData={PIVOT} position={[L.slewX, 0, 0]}>
+        <group ref={kingPost} userData={{ ...PIVOT, piece: 'backhoe:king-post' }} position={[L.slewX, 0, 0]}>
           {/* carriage clamped on the two rails */}
           <mesh geometry={plate([[0.02, 0.6, 0.03], [0.13, 0.62, 0.02], [0.13, 1.5, 0.02], [0.02, 1.52, 0.03], [-0.02, 1.2, 0.04], [-0.02, 0.9, 0.04]], 0.58, { bevel: 0.016 })} material={mats.paint} />
           {[0.74, 1.36].map((y) =>
@@ -559,7 +566,7 @@ export default function BackhoeRig({ spec }: { spec: BackhoeSpec }) {
             <Hose circuit="bucket" radius={0.018} points={[[0, 1.46, 0], [-0.02, 1.3, -0.14], [0.1, 1.0, -0.145], [footU, footV, -0.13]]} />
             <HydraulicCylinder ref={boomCyl} radius={0.07} barrelLength={CYL.boom.barrelLength} rodLength={CYL.boom.rodLength} circuit="boom" />
 
-            <group ref={boom} userData={PIVOT} position={[footU, footV, 0]}>
+            <group ref={boom} userData={{ ...PIVOT, piece: 'backhoe:boom' }} position={[footU, footV, 0]}>
               <mesh geometry={plate(BOOM_OUTLINE, 0.23, { bevel: 0.016 })} material={mats.paint} />
               {/* pressed ribs along the curved heel, as on the drawing */}
               {([[0.18, 0.1], [0.36, 0.23], [0.53, 0.37]] as const).map(([x, y]) => (
@@ -580,7 +587,7 @@ export default function BackhoeRig({ spec }: { spec: BackhoeSpec }) {
               <Hose circuit="bucket" radius={0.016} points={[[0, 0, -0.13], [0.3, 0.36, -0.135], [0.9, 0.5, -0.135], [1.6, 0.29, -0.13], [2.15, 0.17, -0.15], [BOOM, 0, -0.17]]} />
               <HydraulicCylinder ref={dipperCyl} radius={0.062} barrelLength={CYL.dipper.barrelLength} rodLength={CYL.dipper.rodLength} circuit="dipper" />
 
-              <group ref={dipper} userData={PIVOT} position={[BOOM, 0, 0]}>
+              <group ref={dipper} userData={{ ...PIVOT, piece: 'backhoe:dipper' }} position={[BOOM, 0, 0]}>
                 <mesh geometry={plate(dipperOutline(dipperEnd, fixedDipper ? 0 : 0.05), fixedDipper ? 0.19 : 0.22, { bevel: 0.016 })} material={mats.paint} />
                 {!fixedDipper && <mesh geometry={geo.box(0.06, 0.27, 0.26, 0.014)} material={mats.graphite} position={[1.6, 0.035, 0]} />}
                 <JointPin width={0.34} radius={0.055} />
@@ -613,7 +620,7 @@ export default function BackhoeRig({ spec }: { spec: BackhoeSpec }) {
                       <mesh key={z} geometry={plate(linkOutline(TIPPING.link, 0.045, 0.045, 0.03), 0.028, { bevel: 0.006 })} material={mats.blackGloss} position={[0, 0, z]} />
                     ))}
                   </group>
-                  <group ref={bucket} userData={PIVOT} position={[modelled, 0, 0]}>
+                  <group ref={bucket} userData={{ ...PIVOT, piece: 'backhoe:bucket' }} position={[modelled, 0, 0]}>
                     <RearTool tool={tool} coupler={coupler} reach={dippers.standard.bucketM} />
                   </group>
                 </group>
@@ -621,7 +628,9 @@ export default function BackhoeRig({ spec }: { spec: BackhoeSpec }) {
             </group>
 
             {/* Chapter 3 — dig envelope in the swing plane */}
-            <WorkingEnvelope ref={envelope} origin={env.origin} size={env.size} params={env.params} />
+            <group userData={piece('none')}>
+              <WorkingEnvelope ref={envelope} origin={env.origin} size={env.size} params={env.params} />
+            </group>
           </group>
         </group>
       </RigBatch>

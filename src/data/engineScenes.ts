@@ -1,4 +1,4 @@
-import { enginesOf, type FormaSpec, type MachineSpec } from './machines';
+import { enginesOf, type FormaSpec, type StageSpec } from './machines';
 import { gearsText, type DriveType, type TractorModel } from './tractors';
 
 /**
@@ -33,11 +33,17 @@ export interface Station {
   lead: number;
 }
 
-/** The standard engine cleans its exhaust (FC-21 and compactor; on the FC-15 it is an option). */
+/** What the clutch of a crane is, from the wording of its leaflet. */
+const plateClutch = (clutch: string): string => {
+  const how = /pneumatic/.test(clutch) ? 'pneumatic assisted hydraulic' : 'hydraulic';
+  return /single dry/i.test(clutch) ? `single dry ${/friction/.test(clutch) ? 'friction ' : ''}plate, ${how}` : `heavy-duty, ${how}`;
+};
+
+/** The standard engine cleans its exhaust (FC-21 and compactor; on the FC-15 it is an option, on the other cranes and the backhoe not listed). */
 export const hasAts = (m: FormaSpec): boolean => enginesOf(m)[0].afterTreatment === 'standard';
 
 /** Numbered stations per scene, in flow order. Figures come from the machine spec. */
-export function stationsFor(scene: EngineScene, m: MachineSpec, tractor: TractorModel, drive: DriveType): readonly Station[] {
+export function stationsFor(scene: EngineScene, m: StageSpec, tractor: TractorModel, drive: DriveType): readonly Station[] {
   if (m.kind === 'tractor') return tractorStations(scene, tractor, drive);
   switch (scene) {
     case 'power': {
@@ -55,10 +61,10 @@ export function stationsFor(scene: EngineScene, m: MachineSpec, tractor: Tractor
       const { forwardSpeeds, reverseSpeeds } = m.transmission;
       return [
         ...engine,
-        m.kind === 'crane'
-          ? { name: 'Clutch', role: 'single dry friction plate, hydraulic', lead: 74 }
+        m.kind !== 'backhoe'
+          ? { name: 'Clutch', role: plateClutch(m.transmission.clutch), lead: 74 }
           : { name: 'Torque converter', role: 'fluid coupling to the gearbox', lead: 74 },
-        { name: 'Gearbox', role: `${forwardSpeeds} forward and ${reverseSpeeds} reverse speeds, on to both axles`, lead: -64 },
+        { name: 'Gearbox', role: `${forwardSpeeds} forward and ${reverseSpeeds} reverse speed${reverseSpeeds > 1 ? 's' : ''}, on to ${m.kind === 'truck' ? 'four driven wheels' : 'both axles'}`, lead: -64 },
       ];
     }
     case 'coolant':
@@ -107,7 +113,7 @@ function tractorStations(scene: EngineScene, t: TractorModel, drive: DriveType):
       ];
     case 'exhaust':
       return [
-        { name: 'Manifold', role: `collects burnt gas from all ${t.engine.cylinders === 3 ? 'three' : 'four'} cylinders`, lead: -96 },
+        { name: 'Manifold', role: `collects burnt gas from ${{ 2: 'both', 3: 'all three', 4: 'all four' }[t.engine.cylinders]} cylinders`, lead: -96 },
         ...(t.engine.turbo ? [{ name: 'Turbocharger', role: 'the gas spins it, and it presses fresh air into the engine', lead: -58 }] : []),
         { name: 'Silencer', role: 'takes the noise out of the pulses', lead: 26 },
         { name: t.id === 'veer3000' ? 'Outlet' : 'Exhaust stack', role: t.id === 'veer3000' ? 'lets the gas out near the ground' : 'releases the gas above the hood', lead: t.id === 'veer3000' ? 34 : -34 }, // below the tip, clear of the top bar

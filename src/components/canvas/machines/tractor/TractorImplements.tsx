@@ -15,8 +15,8 @@ export const MAST = { x: -0.03, y: 0.47 } as const;
 export const INPUT = { x: -0.3, y: 0.36 } as const;
 export const ROTOR = { x: -0.5, y: 0.0, r: 0.225 } as const;
 
-/** Working width: 3 ft behind the VEER 3000, as its leaflet recommends, else the tractor's own width. */
-export const implementWidth = (L: Layout) => (L.compact ? 0.914 : Math.min(1.75, L.width * 0.94));
+/** Working width: what the leaflet recommends, where it does, else the tractor's own width. */
+export const implementWidth = (L: Layout) => (L.model.rotavatorFt ? L.model.rotavatorFt * 0.3048 : Math.min(1.75, L.width * 0.94));
 
 /**
  * Rotary tiller on the three-point linkage. It stands in for any implement: the leaflets

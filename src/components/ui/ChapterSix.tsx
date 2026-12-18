@@ -2,22 +2,23 @@ import { useEffect, useRef } from 'react';
 import { BRANDS, type BrandId } from '../../data/brands';
 import { CHAPTER_KICKERS } from '../../data/chapters';
 import { askAbout, COMPANY } from '../../data/company';
-import { BRAND, FORMA_ORDER } from '../../data/machines';
+import { ALL_FORMA, BRAND } from '../../data/machines';
 import { ALL_TRACTORS } from '../../data/tractors';
 import { layOut, whenIdle } from '../../lib/idle';
 import { follow, useBrand, useMachineName, useModelName } from '../../lib/navigate';
+import { countWord } from '../../lib/text';
 import { useExperienceStore } from '../../store/useExperienceStore';
 import { chapterId } from '../scroll/ScrollController';
 import { ContactDetails } from './Contact';
 import { ExportMap } from './ExportMap';
 import { Arrow, WhatsAppIcon } from './icons';
+import { LeafletSection } from './Leaflet';
 import { Logo } from './Logo';
 import { SawLogo } from './SawLogo';
 import { SpecComparison } from './SpecComparison';
 import { TractorRange } from './TractorRange';
 
 const HQ = BRAND.headquarters;
-const COUNT = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 
 /** Chapter 6 is ordinary page content in every layout: it rises over the stage and covers it. */
 export function ChapterSix() {
@@ -29,6 +30,7 @@ export function ChapterSix() {
   return (
     <section id={chapterId(6)} className="chapter-six" ref={last} data-chapter={6} aria-labelledby="ch6-title">
       {brand === 'forma' ? <FormaSheet key="forma" /> : <AceSheet key="ace" />}
+      <LeafletSection />
       <Dealer />
       <Footer brand={brand} />
     </section>
@@ -37,6 +39,7 @@ export function ChapterSix() {
 
 function FormaSheet() {
   const model = useModelName();
+  const product = useExperienceStore((s) => s.activeProduct);
   return (
     <>
       <div className="sheet sheet--forma band on-powder">
@@ -47,13 +50,14 @@ function FormaSheet() {
               {CHAPTER_KICKERS[6]}
             </p>
             <h2 id="ch6-title" className="sheet__title t-display">
-              {COUNT[FORMA_ORDER.length]} machines, side by side
+              {countWord(ALL_FORMA.length, true)} machines, side by side
             </h2>
             <p className="sheet__lede">
-              Every figure is checked against the FORMA leaflets. Your machine, the <span className="nowrap">{model}</span>, is highlighted.<span className="sheet__dash"> A dash means there is no published figure.</span>
+              Every figure of a category side by side, or all machines at a glance. Every figure is checked against the FORMA leaflets. Your machine, the <span className="nowrap">{model}</span>, is highlighted.<span className="sheet__dash"> A dash means there is no published figure.</span>
             </p>
           </header>
-          <SpecComparison />
+          {/* The filter starts with the category on stage. */}
+          <SpecComparison key={product} />
         </div>
       </div>
       <div className="footprint band on-orange">
@@ -81,7 +85,7 @@ function AceSheet() {
             The Range, Side by Side
           </p>
           <h2 id="ch6-title" className="sheet__title t-display">
-            {COUNT[ALL_TRACTORS.length]} tractors, one scale
+            {countWord(ALL_TRACTORS.length, true)} tractors, one scale
           </h2>
           <p className="sheet__lede">
             Filter by power and drive, then compare. Every figure is checked against the ACE leaflets. Your tractor, the <span className="nowrap">{model}</span>, is highlighted.<span className="sheet__dash"> A dash means there is no published figure.</span>

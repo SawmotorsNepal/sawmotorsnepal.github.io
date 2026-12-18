@@ -21,14 +21,14 @@ export interface CompareLine {
  * shape (see sheet.css), so nothing has to be scrolled sideways: the groups fold, up to three
  * machines stand in columns under their names, and more of them are listed line by line.
  */
-export function CompareTable({ columns, lines, notes = {}, variant }: { columns: readonly CompareColumn[]; lines: readonly CompareLine[]; notes?: Partial<Record<string, string>>; variant: 'forma' | 'ace' }) {
+export function CompareTable({ columns, lines, notes = {} }: { columns: readonly CompareColumn[]; lines: readonly CompareLine[]; notes?: Partial<Record<string, string>> }) {
   /** Only phones fold the groups. The first one is open, so it is clear what is inside. */
   const [folds, setFolds] = useState<Partial<Record<string, boolean>>>({});
   const first = lines[0]?.group;
   const isOpen = (group: string) => folds[group] ?? group === first;
   let lastGroup = '';
   return (
-    <div className={`compare compare--${variant}`} data-columns={columns.length} role="region" aria-label="Specification comparison" tabIndex={0}>
+    <div className="compare" data-columns={columns.length} role="region" aria-label="Specification comparison" tabIndex={0}>
       <table className="compare__table" style={{ '--columns': columns.length } as CSSProperties}>
         <thead>
           <tr>

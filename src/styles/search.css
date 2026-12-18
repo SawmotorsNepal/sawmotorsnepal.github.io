@@ -1,0 +1,381 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Search: fields and buttons that open it, and the window with the results.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.search-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: var(--radius);
+  text-align: left;
+  white-space: nowrap;
+}
+.search-button .icon,
+.search__bar > .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.search-button--field {
+  min-height: 46px;
+  padding: 0 18px 0 14px;
+  background: #ffffff;
+  color: #4b545c;
+  font-size: var(--text-md);
+  font-weight: 500;
+  box-shadow: 0 2px 0 rgba(13, 7, 87, 0.16);
+  transition: box-shadow 0.2s, color 0.2s;
+}
+.search-button--field .icon {
+  color: var(--charcoal);
+}
+.search-button--field:hover {
+  color: var(--charcoal);
+  box-shadow: 0 0 0 2px var(--charcoal);
+}
+.search-button--field span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* In a top bar: a dark plate, like everything there, and only the magnifier where room is short. */
+.search-button--bar {
+  min-height: calc(40px * var(--k));
+  padding: 0 clamp(14px, 3.4vw, 64px) 0 12px;
+  background: var(--plate);
+  color: var(--ink-2);
+  font-size: calc(14px * var(--k));
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+  transition: background-color 0.2s, color 0.2s;
+}
+.search-button--bar .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--ink);
+}
+.search-button--bar:hover {
+  background: #2a3036;
+  color: var(--ink);
+}
+@media (max-width: 1180px), (max-height: 520px), (orientation: portrait) {
+  .search-button--bar {
+    justify-content: center;
+    min-width: 44px;
+    padding: 0;
+  }
+  .search-button--bar span {
+    display: none;
+  }
+}
+
+/* Landing screen of a brand: the top bar has the field, and on phones this one stands above the cards. */
+.intro__search {
+  display: none;
+}
+@media (orientation: portrait), (max-height: 520px), (max-width: 900px) {
+  .intro__search {
+    display: flex;
+    width: 100%;
+    margin-top: 18px;
+  }
+  .intro__search + .cards {
+    margin-top: 10px;
+  }
+}
+
+/* Front page: between the plates of the two brands, on phones above the company's name. */
+.hero__search {
+  position: absolute;
+  top: max(8px, calc((var(--plate) - 46px) / 2));
+  left: 50%;
+  width: min(100% - 16px, 440px);
+  transform: translateX(-50%);
+}
+@media (orientation: portrait), (max-width: 860px) {
+  .hero__search {
+    position: static;
+    width: min(100%, 560px);
+    margin-bottom: clamp(16px, 2.8vh, 44px);
+    transform: none;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .hero__search {
+    position: absolute;
+    top: 6px;
+    width: min(43vw, 400px);
+    min-height: 36px;
+    margin: 0;
+    transform: translateX(-50%);
+    font-size: 14px;
+  }
+}
+@media (max-height: 520px) and (max-width: 780px) and (orientation: landscape) {
+  .hero__search {
+    width: 35vw;
+    padding: 0 9px;
+    gap: 6px;
+    font-size: 12.5px;
+    font-stretch: 86%;
+  }
+}
+
+/* ── The window ──────────────────────────────────────────────────────────── */
+
+.search {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: clamp(16px, 8vh, 84px) var(--gutter) 24px;
+  border: 0;
+  background: none;
+  color: var(--charcoal);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.search::backdrop {
+  background: rgba(6, 8, 11, 0.78);
+}
+.search[open] {
+  animation: search-in 0.22s var(--ease);
+}
+@keyframes search-in {
+  from {
+    transform: translateY(-10px);
+    opacity: 0;
+  }
+}
+.search__window {
+  --ink: var(--charcoal);
+  --ink-2: #434b53;
+  --ink-3: #626b74;
+  --line: rgba(20, 23, 26, 0.16);
+  --focus: var(--charcoal);
+  display: flex;
+  flex-direction: column;
+  width: min(100%, calc(780px * var(--k)));
+  max-height: 100%;
+  margin: 0 auto;
+  border-radius: 6px;
+  background: var(--powder);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+.search__bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 8px 0 18px;
+  background: #ffffff;
+  border-bottom: 1px solid var(--line);
+}
+.search__input {
+  flex: 1;
+  min-width: 0;
+  height: calc(62px * var(--k));
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: max(16px, calc(19px * var(--k))); /* below 16 px iPhones zoom into the page */
+  font-weight: 600;
+  outline: none;
+}
+.search__input::placeholder {
+  color: #6a737b;
+  font-weight: 500;
+}
+.search__input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  opacity: 0.55;
+  cursor: pointer;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M5 5l10 10M15 5L5 15'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M5 5l10 10M15 5L5 15'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.search__bar:focus-within {
+  box-shadow: inset 0 -3px 0 var(--saw-gold);
+}
+.search__close {
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: var(--radius);
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.search__close:hover {
+  color: var(--charcoal);
+  background: rgba(20, 23, 26, 0.07);
+}
+.search__body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px 10px 16px;
+}
+.search__wait,
+.search__count {
+  margin: 12px 10px 0;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+.hits__title {
+  margin: 18px 10px 4px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.hits__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hit {
+  display: grid;
+  grid-template-columns: calc(92px * var(--k)) minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: 16px;
+  min-height: 64px;
+  padding: 6px 12px 6px 8px;
+  border-radius: var(--radius);
+  color: var(--charcoal);
+  text-decoration: none;
+}
+.hit:is(:hover, :focus-visible) {
+  background: #ffffff;
+  box-shadow: 0 1px 6px rgba(20, 23, 26, 0.14);
+}
+.hit__picture {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 264 / 176;
+  border-radius: 3px;
+  background: #dde2e5;
+  overflow: hidden;
+}
+.hit__picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.hit__picture .icon {
+  width: 24px;
+  height: 24px;
+  color: var(--saw-navy);
+}
+.hit__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.hit__text strong {
+  font-size: var(--text-lg);
+  line-height: 1.25;
+}
+.hit__text span {
+  color: var(--ink-2);
+  font-size: calc(14px * var(--k));
+  line-height: 1.4;
+}
+.hit__go {
+  color: var(--ink-3);
+}
+.hit__go :is(.icon, .arrow) {
+  display: block;
+  width: 20px;
+  height: 20px;
+  transition: transform 0.25s var(--ease);
+}
+.hit:is(:hover, :focus-visible) .hit__go {
+  color: var(--charcoal);
+}
+.hit:is(:hover, :focus-visible) .arrow {
+  transform: translateX(3px);
+}
+.hit__picture[data-none] + .hit__text + .hit__go {
+  visibility: hidden;
+}
+
+.search__try {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 10px 2px;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+.search__try button {
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  color: var(--charcoal);
+  font-size: calc(14px * var(--k));
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.search__try button:hover {
+  background: #ffffff;
+}
+.search__ask {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 14px 10px 4px;
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  background: var(--saw-gold);
+  color: var(--saw-navy);
+  text-decoration: none;
+}
+.search__ask .icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+.search__ask strong {
+  display: block;
+  font-size: var(--text-lg);
+}
+
+/* Phones: the whole screen, so the list keeps its room above the keyboard. */
+@media (max-width: 640px), (max-height: 520px) {
+  .search {
+    padding: 0;
+  }
+  .search__window {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+  }
+  .search__bar {
+    padding: env(safe-area-inset-top) max(4px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+  }
+  .search__input {
+    height: 58px;
+    font-size: 16.5px;
+    text-overflow: ellipsis;
+  }
+  .search__body {
+    flex: 1;
+    padding: 2px max(6px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  }
+  .hit {
+    grid-template-columns: 84px minmax(0, 1fr) 20px;
+    gap: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .search[open] {
+    animation: none;
+  }
+}

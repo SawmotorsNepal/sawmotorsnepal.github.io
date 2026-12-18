@@ -1,10 +1,10 @@
 import { useRef, type CSSProperties } from 'react';
 import { stationsFor, type EngineScene } from '../../data/engineScenes';
-import { enginesOf, FORMA_MACHINES, FORMA_ORDER, MACHINES } from '../../data/machines';
+import { ALL_FORMA, enginesOf } from '../../data/machines';
 import { ALL_TRACTORS, driveFor, tractorModel } from '../../data/tractors';
 import { STROKES } from '../../lib/engineCycle';
 import { tidy } from '../../lib/text';
-import { transient, useExperienceStore } from '../../store/useExperienceStore';
+import { transient, useExperienceStore, useStageSpec } from '../../store/useExperienceStore';
 import { setText, useTicker } from './useTicker';
 
 const ILLUSTRATIVE: Record<EngineScene, string> = {
@@ -19,7 +19,7 @@ const ILLUSTRATIVE_TRACTOR: Record<EngineScene, string> = {
 };
 
 const useFitted = () => {
-  const m = MACHINES[useExperienceStore((s) => s.activeProduct)];
+  const m = useStageSpec();
   const tractor = tractorModel(useExperienceStore((s) => s.tractor));
   const drive = driveFor(tractor, useExperienceStore((s) => s.drive));
   return { m, tractor, drive };
@@ -92,7 +92,7 @@ function Strokes() {
 }
 
 interface EngineRow {
-  /** Product, or tractor model. */
+  /** FORMA machine, or tractor model. */
   id: string;
   name: string;
   hp: number;
@@ -100,8 +100,8 @@ interface EngineRow {
 }
 
 /** Rated power of every engine on the leaflets. */
-const ENGINE_ROWS: EngineRow[] = FORMA_ORDER.flatMap((id) =>
-  enginesOf(FORMA_MACHINES[id]).map((e): EngineRow => ({ id, name: e.variant ?? FORMA_MACHINES[id].model, hp: e.powerHp, note: e.make })),
+const ENGINE_ROWS: EngineRow[] = ALL_FORMA.flatMap((m) =>
+  enginesOf(m).map((e): EngineRow => ({ id: m.id, name: e.variant ?? m.model, hp: e.powerHp, note: e.make })),
 );
 const TRACTOR_ROWS: EngineRow[] = ALL_TRACTORS.map((t) => ({ id: t.id, name: t.name, hp: t.engine.powerHp, note: `${t.engine.cylinders} cyl.${t.engine.turbo ? ' turbo' : ''}` }));
 

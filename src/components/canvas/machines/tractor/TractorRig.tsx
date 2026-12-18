@@ -23,6 +23,7 @@ import { DOWN_PIPE, silencerOf, TractorBody } from './TractorBody';
 import { hitchPhaseIndex, LINK_ANGLE, TRACTOR_TRACKS } from './tractorChoreography';
 import { INPUT, MAST, Rotavator, TrailerHitch, TurningCircle, type CircleHandle } from './TractorImplements';
 import { tractorLayout, type Layout } from './tractorLayout';
+import { piece } from '../../explorer/piece';
 import { steeredCentre, turnCentre, turning } from './turning';
 
 /**
@@ -304,13 +305,17 @@ export default function TractorRig({ spec }: { spec: TractorSpec }) {
 
   return (
     <>
-      {!L.compact && <ExhaustPlume origin={[L.stack.x + 0.16, L.stack.top, L.stack.z]} direction={[0.7, 1, 0]} />}
+      {!L.compact && <ExhaustPlume origin={L.light ? [L.stack.x, L.stack.top, L.stack.z + 0.16] : [L.stack.x + 0.16, L.stack.top, L.stack.z]} direction={L.light ? [0, 1, 0.7] : [0.7, 1, 0]} />}
       {L.compact && <ExhaustPlume origin={[outlet[0] - 0.05, outlet[1] - 0.03, outlet[2] - 0.05]} direction={[-0.5, -0.35, -1]} />}
       <TurningCircle ref={circle} L={L} />
       <RigBatch>
         <group ref={tractor} userData={PIVOT}>
         <TractorBody L={L} weights={weights} ropsBar={a.ropsBar} beacon={a.beacon} />
-        {hitch && <TrailerHitch L={L} />}
+        {hitch && (
+          <group userData={piece('linkage:hitch')}>
+            <TrailerHitch L={L} />
+          </group>
+        )}
         <EngineBay
           position={E.position}
           scale={E.scale}
@@ -320,7 +325,7 @@ export default function TractorRig({ spec }: { spec: TractorSpec }) {
           stack={
             L.compact
               ? { base: [outlet[0] - 0.05, outlet[1], outlet[2] - 0.03], height: 0, bend: 0, under: [[outlet[0] + 0.27, outlet[1] + 0.17, outlet[2]], [outlet[0] + 0.01, outlet[1] + 0.17, outlet[2]]] }
-              : { base: [L.stack.x, L.stack.y0, L.stack.z], height: stackHeight, bend: 1, silencer: [from + 0.03, to - 0.03] }
+              : { base: [L.stack.x, L.stack.y0, L.stack.z], height: stackHeight, bend: L.light ? 'out' : 1, silencer: [from + 0.03, to - 0.03] }
           }
           airCleaner={[L.hood.nose - 0.34 * q, L.hood.noseY - 0.1 * q, 0.02]}
           ats={false}
@@ -328,38 +333,45 @@ export default function TractorRig({ spec }: { spec: TractorSpec }) {
 
         {/* ═════════════ WHEELS AND AXLES ═════════════ */}
         {zs.map((s, i) => (
-          <AgriWheel
-            key={s}
-            position={[L.rearX, L.rear.r, s * L.rear.z]}
-            side={s}
-            kind="rear"
-            diameter={L.rear.diameterM}
-            width={L.rear.widthM}
-            rimRatio={L.rear.rimRatio}
-            size={tyres.rear}
-            large={L.large}
-            weight={rearWeights}
-            getRoll={rollOf[i]}
-          />
-        ))}
-        <FrontAxle L={L} />
-        {zs.map((s, i) => (
-          <group key={s} ref={(g) => void (knuckles.current[i] = g)} userData={PIVOT} position={[L.frontX, L.front.r, s * L.front.pinZ]}>
+          <group key={s} userData={piece(`wheels:rear-${s > 0 ? 'right' : 'left'}`)}>
             <AgriWheel
-              position={[0, 0, s * (L.front.z - L.front.pinZ)]}
+              position={[L.rearX, L.rear.r, s * L.rear.z]}
               side={s}
-              kind={L.four ? 'driven' : 'front'}
-              diameter={L.front.diameterM}
-              width={L.front.widthM}
-              rimRatio={L.front.rimRatio}
-              size={tyres.front}
+              kind="rear"
+              diameter={L.rear.diameterM}
+              width={L.rear.widthM}
+              rimRatio={L.rear.rimRatio}
+              size={tyres.rear}
               large={L.large}
-              getRoll={rollOf[2 + i]}
+              weight={rearWeights}
+              getRoll={rollOf[i]}
             />
-            <Knuckle L={L} side={s} arm={steering.arm} inset={steering.inset} armY={steering.y - L.front.r} />
           </group>
         ))}
-        <group ref={tieRod} userData={PIVOT}>
+        <group userData={piece(`${L.four ? 'front-axle-4wd' : 'front-axle'}:beam`)}>
+          <FrontAxle L={L} />
+        </group>
+        {zs.map((s, i) => (
+          <group key={s} ref={(g) => void (knuckles.current[i] = g)} userData={PIVOT} position={[L.frontX, L.front.r, s * L.front.pinZ]}>
+            <group userData={piece(`wheels:front-${s > 0 ? 'right' : 'left'}`)}>
+              <AgriWheel
+                position={[0, 0, s * (L.front.z - L.front.pinZ)]}
+                side={s}
+                kind={L.four ? 'driven' : 'front'}
+                diameter={L.front.diameterM}
+                width={L.front.widthM}
+                rimRatio={L.front.rimRatio}
+                size={tyres.front}
+                large={L.large}
+                getRoll={rollOf[2 + i]}
+              />
+            </group>
+            <group userData={piece(`${L.four ? 'front-axle-4wd' : 'front-axle'}:knuckle-${s > 0 ? 'right' : 'left'}`)}>
+              <Knuckle L={L} side={s} arm={steering.arm} inset={steering.inset} armY={steering.y - L.front.r} />
+            </group>
+          </group>
+        ))}
+        <group ref={tieRod} userData={{ ...PIVOT, piece: 'steering:tie-rod' }}>
           <mesh geometry={geo.cylY0(0.013, steering.rest, 14)} material={mats.steel} />
           {[0, steering.rest].map((y) => (
             <mesh key={y} geometry={geo.sphere(0.024, 14)} material={mats.graphite} position={[0, y, 0]} />
@@ -368,12 +380,12 @@ export default function TractorRig({ spec }: { spec: TractorSpec }) {
 
         {/* ═════════════ REAR LINKAGE ═════════════ */}
         {zs.map((s) => (
-          <group key={s}>
+          <group key={s} userData={piece('linkage:pins')}>
             <JointPin position={[K.x, K.y, s * K.half * 0.86]} width={0.06} radius={0.022 * q} boss="blackGloss" />
             <JointPin position={[K.armX, K.armY, s * 0.22 * q]} width={0.1 * q} radius={0.03 * q} boss="blackGloss" />
           </group>
         ))}
-        <group ref={links} userData={PIVOT} position={[K.x, K.y, 0]}>
+        <group ref={links} userData={{ ...PIVOT, piece: 'linkage:links' }} position={[K.x, K.y, 0]}>
           {zs.map((s) => (
             <group key={s}>
               <mesh geometry={plate([[0.05 * q, -0.032 * q, 0.02], [0.05 * q, 0.032 * q, 0.02], [-K.length, 0.026 * q, 0.02], [-K.length - 0.04 * q, 0, 0.02], [-K.length, -0.026 * q, 0.02]], 0.024 * q, { bevel: 0.005 })} material={mats.blackGloss} position={[0, 0, s * K.half]} />
@@ -383,12 +395,12 @@ export default function TractorRig({ spec }: { spec: TractorSpec }) {
             </group>
           ))}
         </group>
-        <group ref={arms} userData={PIVOT} position={[K.armX, K.armY, 0]}>
+        <group ref={arms} userData={{ ...PIVOT, piece: 'lift:arms' }} position={[K.armX, K.armY, 0]}>
           {zs.map((s) => (
             <mesh key={s} geometry={plate([[0.05 * q, -0.04 * q, 0.03], [0.05 * q, 0.04 * q, 0.03], [-K.armLength, 0.026 * q, 0.02], [-K.armLength - 0.03 * q, 0, 0.02], [-K.armLength, -0.026 * q, 0.02]], 0.032 * q, { bevel: 0.006 })} material={mats.blackGloss} position={[0, 0, s * 0.27 * q]} />
           ))}
         </group>
-        <group ref={rods} userData={PIVOT}>
+        <group ref={rods} userData={{ ...PIVOT, piece: 'linkage:rods' }}>
           {zs.map((s) => (
             <group key={s} position={[0, 0, s * 0.285 * q]}>
               <mesh geometry={geo.cylY0(0.014 * q, pose3(0).rod, 14)} material={mats.steel} />
@@ -399,14 +411,16 @@ export default function TractorRig({ spec }: { spec: TractorSpec }) {
             </group>
           ))}
         </group>
-        <JointPin position={[K.topX, K.topY, 0]} width={0.12 * q} radius={0.02 * q} boss="blackGloss" />
-        <group ref={topLink} userData={PIVOT} position={[K.topX, K.topY, 0]}>
+        <group userData={piece('linkage:top-link')}>
+          <JointPin position={[K.topX, K.topY, 0]} width={0.12 * q} radius={0.02 * q} boss="blackGloss" />
+        </group>
+        <group ref={topLink} userData={{ ...PIVOT, piece: 'linkage:top-link' }} position={[K.topX, K.topY, 0]}>
           <Strut from={[0, 0, 0]} to={[-pose3(0).topLength, 0, 0]} radius={0.015 * q} material={mats.steel} />
           <Strut from={[-pose3(0).topLength * 0.24, 0, 0]} to={[-pose3(0).topLength * 0.76, 0, 0]} radius={0.026 * q} material={mats.blackGloss} />
         </group>
 
         {/* ═════════════ IMPLEMENT AND PTO SHAFT ═════════════ */}
-        <group ref={implement} userData={PIVOT}>
+        <group ref={implement} userData={{ ...PIVOT, piece: 'none' }}>
           <Rotavator
             L={L}
             rotor={(blades) => (
@@ -416,7 +430,7 @@ export default function TractorRig({ spec }: { spec: TractorSpec }) {
             )}
           />
         </group>
-        <group ref={shaft} userData={PIVOT}>
+        <group ref={shaft} userData={{ ...PIVOT, piece: 'none' }}>
           <group ref={shaftSpin} userData={PIVOT}>
             <mesh geometry={geo.box(0.5 * q, 0.036 * q, 0.022 * q, 0.004)} material={mats.steel} position={[0.25 * q, 0, 0]} />
             <mesh geometry={geo.box(0.07 * q, 0.075 * q, 0.036 * q, 0.01)} material={mats.graphite} position={[0.035 * q, 0, 0]} />
@@ -428,10 +442,11 @@ export default function TractorRig({ spec }: { spec: TractorSpec }) {
         </group>
 
         {/* ═════════════ HYDRAULICS ═════════════ */}
-        <group position={pump as [number, number, number]}>
-          <mesh geometry={geo.cylZ(0.052 * q, 0.13 * q, 28)} material={mats.graphite} rotation={[0, Math.PI / 2, 0]} />
-          <mesh geometry={geo.box(0.022 * q, 0.14 * q, 0.1 * q, 0.012)} material={mats.graphite} position={[0.062 * q, 0, 0]} />
-          <mesh geometry={geo.cylY0(0.02 * q, 0.065 * q, 18)} material={mats.steel} />
+        <group userData={piece('hydraulics:pump-and-pipes')}>
+          <group position={pump as [number, number, number]}>
+            <mesh geometry={geo.cylZ(0.052 * q, 0.13 * q, 28)} material={mats.graphite} rotation={[0, Math.PI / 2, 0]} />
+            <mesh geometry={geo.box(0.022 * q, 0.14 * q, 0.1 * q, 0.012)} material={mats.graphite} position={[0.062 * q, 0, 0]} />
+            <mesh geometry={geo.cylY0(0.02 * q, 0.065 * q, 18)} material={mats.steel} />
         </group>
         <Hose circuit="supply" radius={0.018 * q} points={[[L.rearX + 0.46 * q, 0.56 * q, -0.168 * q], [L.hood.dash - 0.1 * q, 0.56 * q, -0.17 * q], [L.hood.dash + 0.14 * q, 0.62 * q, -0.172 * q], [pump[0] - 0.02, pump[1] - 0.05 * q, -0.19 * q]]} />
         {zs.map((s) => (
@@ -442,11 +457,14 @@ export default function TractorRig({ spec }: { spec: TractorSpec }) {
             points={[[pump[0], pump[1] + 0.05 * q, -0.19 * q], [L.hood.dash + 0.2 * q, 0.95 * q, s < 0 ? -0.15 * q : -0.04 * q], [L.hood.dash - 0.02 * q, 0.885 * q, s * 0.125 * q], [L.rearX + 0.56 * q, 0.865 * q, s * 0.135 * q], [L.rearX + 0.38 * q, 0.9 * q, s * 0.2 * q], [L.rearX + 0.2 * q, 0.8 * q, s * 0.232 * q], [ram.foot[0] + 0.015, ram.foot[1] + 0.05 * q, s * 0.27 * q]]}
           />
         ))}
-        {zs.map((s, i) => (
-          <HydraulicCylinder key={s} ref={(h) => void (rams.current[i] = h)} radius={0.034 * q} barrelLength={ram.barrelLength} rodLength={ram.rodLength} circuit="lift" />
-        ))}
+        </group>
+        <group userData={piece('lift:rams')}>
+          {zs.map((s, i) => (
+            <HydraulicCylinder key={s} ref={(h) => void (rams.current[i] = h)} radius={0.034 * q} barrelLength={ram.barrelLength} rodLength={ram.rodLength} circuit="lift" />
+          ))}
+        </group>
         {powerSteering && (
-          <>
+          <group userData={piece('steering:cylinder')}>
             <HydraulicCylinder ref={steerRam} radius={0.026 * q} barrelLength={steering.ram.barrelLength} rodLength={steering.ram.rodLength} circuit="steering" />
             {/* from the valve under the dashboard along the right side of the engine */}
             {[0, 1].map((i) => (
@@ -457,7 +475,7 @@ export default function TractorRig({ spec }: { spec: TractorSpec }) {
                 points={[[L.hood.dash + 0.06 * q, 1.04 * q, (0.07 + i * 0.03) * q], [L.hood.dash + 0.12 * q, 0.84 * q, 0.162 * q], [L.hood.dash + (0.2 + i * 0.03) * q, 0.58 * q, 0.166 * q], [L.frontX - 0.5 * q, (0.5 + i * 0.026) * q, 0.186 * q], [L.frontX - 0.2 * q, L.front.r + (0.1 + i * 0.026) * q, 0.17 * q], [steering.base[0] - (L.four ? 0.06 : 0.02) * q, steering.y + 0.06 * q, (0.07 + i * 0.07) * q], [steering.base[0], steering.y + 0.02 * q, (0.05 + i * 0.1) * q]]}
               />
             ))}
-          </>
+          </group>
         )}
         </group>
       </RigBatch>

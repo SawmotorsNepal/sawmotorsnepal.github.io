@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { Scene } from '../data/engineScenes';
 import type { Stroke } from '../lib/engineCycle';
-import { MACHINES, type CompactorModel, type DipperMode, type DrumType, type ProductId } from '../data/machines';
+import { craneModel, MACHINES, stageSpec, type CompactorModel, type CraneModelId, type DipperMode, type DrumType, type ModelId, type ProductId, type StageSpec } from '../data/machines';
 import { LANDING, parsePath, type Route } from '../data/routes';
 import type { BrandId } from '../data/brands';
 import { driveFor, tractorModel, type DriveType, type TractorModelId } from '../data/tractors';
@@ -25,6 +25,7 @@ export type ChapterIndex = 1 | 2 | 3 | 4 | 5 | 6;
 export const CHAPTER_COUNT = 6;
 
 export type CraneHookTool = 'none' | 'manBasket' | 'fork' | 'ram';
+export type LatticeJib = 'none' | 'short' | 'long';
 export type LoaderTool = 'standard' | 'forks' | 'sixInOne';
 export type BackhoeTool = 'standard' | 'bucket009' | 'bucket012' | 'bucket030' | 'rockBreaker';
 export type RegionId = 'asia' | 'africa' | 'cis' | 'latam' | 'mideast';
@@ -33,6 +34,9 @@ export interface AttachmentState {
   // Cranes
   flyJib: boolean;
   hookTool: CraneHookTool;
+  /** Truck crane: lattice jib folded away, or fitted in one of its two lengths and three angles. */
+  latticeJib: LatticeJib;
+  jibOffset: 0 | 15 | 30;
   /** Fixed beacon on the cranes, detachable magnet light on the backhoe. */
   beacon: boolean;
   // Backhoe loader
@@ -56,6 +60,8 @@ export interface AttachmentState {
 export const DEFAULT_ATTACHMENTS: Readonly<AttachmentState> = Object.freeze({
   flyJib: false,
   hookTool: 'none',
+  latticeJib: 'none',
+  jibOffset: 0,
   beacon: false,
   loaderTool: 'standard',
   backhoeTool: 'standard',
@@ -71,21 +77,12 @@ export const DEFAULT_ATTACHMENTS: Readonly<AttachmentState> = Object.freeze({
   ropsBar: false,
 });
 
-function defaultBoomVariant(id: ProductId): string {
-  const m = MACHINES[id];
-  return m.kind === 'crane' ? m.boom.variants[0].id : '';
-}
-
 /** Tractors open with four driven wheels, as on the covers. SAW Motors sells the DI 350 NG as 2WD. */
 const firstDrive = (model: TractorModelId): DriveType => driveFor(tractorModel(model), model === 'di350' ? '2wd' : '4wd');
-const firstModel = (id: ProductId): TractorModelId => {
-  const m = MACHINES[id];
-  return m.kind === 'tractor' ? m.models[0].id : 'di350';
-};
 
 export interface ExperienceState {
-  /** Front page, or the machine document (landing screen and six chapters). */
-  page: 'home' | 'machine';
+  /** Front page, the machine document (landing screen and six chapters), or the spare parts of a machine. */
+  page: 'home' | 'machine' | 'parts';
   /** Where the machine document opens: a brand's landing screen or the start of Chapter 1. */
   openAt: 'intro' | 'chapter';
   activeProduct: ProductId;
@@ -98,6 +95,8 @@ export interface ExperienceState {
   dipper: DipperMode;
   compactorModel: CompactorModel;
   drum: DrumType;
+  /** The crane on stage, while the product is `crane`. */
+  crane: CraneModelId;
   tractor: TractorModelId;
   drive: DriveType;
   attachments: AttachmentState;
@@ -106,14 +105,15 @@ export interface ExperienceState {
   /** The engine bay is hidden until Chapter 2, so it is built after the machine is on screen. */
   engineBuilt: boolean;
 
-  /** A product click. Tractor classes hold several models, so `model` can pick one. */
-  selectProduct: (id: ProductId, model?: TractorModelId) => void;
+  /** A product click. Cranes and tractor classes hold several models, so `model` can pick one. */
+  selectProduct: (id: ProductId, model?: ModelId) => void;
   showBrand: (brand: BrandId) => void;
   showHome: () => void;
   /** Front page story: another machine on stage, with its options, without leaving the page. */
-  stageMachine: (id: ProductId, model?: TractorModelId, fitted?: Partial<AttachmentState>) => void;
+  stageMachine: (id: ProductId, model?: ModelId, fitted?: Partial<AttachmentState>) => void;
   /** Model and drive switch inside a chapter; the story stays where it is. */
   setTractor: (model: TractorModelId, drive: DriveType) => void;
+  setCrane: (model: CraneModelId) => void;
   setActiveChapter: (c: ChapterIndex, scene?: Scene | null) => void;
   setBoomVariant: (id: string) => void;
   setDipper: (v: DipperMode) => void;
@@ -125,31 +125,44 @@ export interface ExperienceState {
 }
 
 /** Everything about a machine goes back to its Chapter 1 state in one update. */
-const freshMachine = (id: ProductId, model: TractorModelId = firstModel(id)) => ({
-  activeProduct: id,
-  activeChapter: 1 as ChapterIndex,
-  scene: null,
-  boomVariantId: defaultBoomVariant(id),
-  dipper: 'standard' as const,
-  compactorModel: 'fsd115' as const,
-  drum: 'std' as const,
-  tractor: model,
-  drive: firstDrive(model),
-  attachments: { ...DEFAULT_ATTACHMENTS },
-});
+const freshMachine = (id: ProductId, model?: ModelId) => {
+  const m = MACHINES[id];
+  const crane: CraneModelId = m.kind === 'crane' ? (m.models.find((v) => v.id === model) ?? m.models[0]).id : 'fc15';
+  const tractor: TractorModelId = m.kind === 'tractor' ? (m.models.find((v) => v.id === model) ?? m.models[0]).id : 'di350';
+  return {
+    activeProduct: id,
+    activeChapter: 1 as ChapterIndex,
+    scene: null,
+    boomVariantId: craneModel(crane).boom.variants[0].id,
+    dipper: 'standard' as const,
+    compactorModel: 'fsd115' as const,
+    drum: 'std' as const,
+    crane,
+    tractor,
+    drive: firstDrive(tractor),
+    attachments: { ...DEFAULT_ATTACHMENTS },
+  };
+};
+
+/** The model on stage, where its product holds several. */
+export const modelOnStage = (s: Pick<ExperienceState, 'activeProduct' | 'crane' | 'tractor'>): ModelId => (MACHINES[s.activeProduct].kind === 'crane' ? s.crane : s.tractor);
 
 /** The machine whose story opens the front page. */
-export const HOME_MACHINE: ProductId = 'fc21';
+const HOME_MACHINE: ProductId = 'crane';
+const HOME_MODEL: ModelId = 'fc21';
 
 /** State that shows an address. Also the first state of the prerendered page. */
 export function stateFor(r: Route): Partial<ExperienceState> {
   switch (r.page) {
     case 'home':
-      return { page: 'home', openAt: 'intro', ...freshMachine(HOME_MACHINE) };
+      return { page: 'home', openAt: 'intro', ...freshMachine(HOME_MACHINE, HOME_MODEL) };
     case 'brand':
       return { page: 'machine', openAt: 'intro', ...freshMachine(LANDING[r.brand]) };
     case 'product':
       return { page: 'machine', openAt: 'chapter', ...freshMachine(r.id, r.model) };
+    case 'parts':
+      // The spare parts show the whole machine, engine included, standing still.
+      return { page: 'parts', openAt: 'chapter', ...freshMachine(r.id ?? 'ace50', r.model), engineBuilt: true };
   }
 }
 
@@ -158,11 +171,11 @@ const start = parsePath(typeof location === 'undefined' ? '/' : location.pathnam
 export const useExperienceStore = create<ExperienceState>()((set) => ({
   page: 'home',
   openAt: 'intro',
-  ...freshMachine(HOME_MACHINE),
+  ...freshMachine(HOME_MACHINE, HOME_MODEL),
+  engineBuilt: false,
   ...stateFor(start),
   resetToken: 0,
   selectedRegion: null,
-  engineBuilt: false,
   reducedMotion:
     typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
 
@@ -194,11 +207,13 @@ export const useExperienceStore = create<ExperienceState>()((set) => ({
   },
   stageMachine: (id, model, fitted) =>
     set((s) => {
-      if (s.activeProduct === id && (!model || s.tractor === model)) return s;
+      if (s.activeProduct === id && (!model || modelOnStage(s) === model)) return s;
       transient.resetRequested = true;
       return { ...freshMachine(id, model), attachments: { ...DEFAULT_ATTACHMENTS, ...fitted }, engineBuilt: false };
     }),
   setTractor: (model, drive) => set((s) => ({ tractor: model, drive: driveFor(tractorModel(model), drive), attachments: s.tractor === model ? s.attachments : { ...DEFAULT_ATTACHMENTS } })),
+
+  setCrane: (crane) => set((s) => (s.crane === crane ? s : { crane, boomVariantId: craneModel(crane).boom.variants[0].id, attachments: { ...DEFAULT_ATTACHMENTS } })),
 
   setActiveChapter: (c, scene = null) => set((s) => (s.activeChapter === c && s.scene === scene ? s : { activeChapter: c, scene })),
   setBoomVariant: (boomVariantId) => set({ boomVariantId }),
@@ -210,6 +225,9 @@ export const useExperienceStore = create<ExperienceState>()((set) => ({
   setSelectedRegion: (selectedRegion) => set({ selectedRegion }),
   buildEngine: () => set((s) => (s.engineBuilt ? s : { engineBuilt: true })),
 }));
+
+/** Leaflet data of the machine on stage; a power class of tractors stays a class. */
+export const useStageSpec = (): StageSpec => useExperienceStore((s) => stageSpec(s.activeProduct, s.crane));
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Transient (non-reactive) per-frame state
@@ -234,13 +252,14 @@ export interface Telemetry {
   tipHeightM: number;
   hookHeightM: number;
   swlT: number; // NaN when outside the published chart
-  swlRow: number; // index into the active load chart (-1 outside)
+  swlRow: number; // index into the active load chart or table (-1 outside)
+  swlCol: number; // column of a load table by boom length (-1 with a plain chart)
   // backhoe
   loaderPinHeightM: number;
   loaderBucketDeg: number;
   tipReachM: number;
   tipElevationM: number; // negative = below ground (dig depth)
-  slewDeg: number;
+  slewDeg: number; // backhoe arm, or the upper part of a slewing crane (0 … 360)
   kingPostM: number; // position along the rear frame, 0 … published travel
   dipperExtPct: number;
   pressureBar: number;
@@ -272,6 +291,7 @@ export const createTelemetry = (): Telemetry => ({
   hookHeightM: 0,
   swlT: Number.NaN,
   swlRow: -1,
+  swlCol: -1,
   loaderPinHeightM: 0,
   loaderBucketDeg: 0,
   tipReachM: 0,

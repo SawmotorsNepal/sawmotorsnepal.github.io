@@ -1,6 +1,7 @@
 import type { BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { cached, smoothLine, surface, type V3 } from '../../parts/geometry';
+import type { TractorModelId } from '../../../../data/tractors';
 import type { Layout } from './tractorLayout';
 
 /**
@@ -32,6 +33,22 @@ const ORANGE: HoodLines = {
   end: 1.04,
 };
 
+/** DI 305 NG and DI 854 NG, measured in their leaflet photos: a higher cowl than on the larger models. */
+const OWN: Partial<Record<TractorModelId, HoodLines>> = {
+  di305: {
+    top: smoothLine([[0, 1.29], [0.018, 1.316], [0.07, 1.346], [0.139, 1.38], [0.246, 1.418], [0.353, 1.436], [0.46, 1.443], [0.568, 1.448], [0.676, 1.452], [0.76, 1.462], [0.83, 1.5], [0.906, 1.55], [0.96, 1.566], [1, 1.556], [1.03, 1.5], [1.045, 1.38]]),
+    fold: smoothLine([[0, 1.262], [0.02, 1.268], [0.081, 1.27], [0.141, 1.297], [0.248, 1.33], [0.354, 1.3465], [0.495, 1.354], [0.6, 1.352], [0.718, 1.354], [0.813, 1.375], [0.919, 1.429], [0.985, 1.45], [1.03, 1.4], [1.045, 1.3]]),
+    bottom: smoothLine([[0, 0.766], [0.2, 0.766], [0.26, 0.778], [0.311, 0.807], [0.354, 0.862], [0.396, 0.922], [0.453, 0.994], [0.5, 1.036], [0.566, 1.063], [0.622, 1.069], [0.8, 1.069], [0.95, 1.064], [1.01, 1.09], [1.045, 1.2]]),
+    end: 1.045,
+  },
+  di854: {
+    top: smoothLine([[0, 1.33], [0.018, 1.357], [0.07, 1.4], [0.13, 1.438], [0.23, 1.474], [0.33, 1.49], [0.44, 1.498], [0.54, 1.502], [0.65, 1.506], [0.74, 1.51], [0.8, 1.54], [0.88, 1.586], [0.94, 1.604], [0.99, 1.596], [1.03, 1.54], [1.045, 1.42]]),
+    fold: smoothLine([[0, 1.3], [0.064, 1.311], [0.141, 1.347], [0.248, 1.385], [0.396, 1.402], [0.566, 1.407], [0.736, 1.398], [0.835, 1.41], [0.919, 1.446], [0.985, 1.486], [1.03, 1.44], [1.045, 1.33]]),
+    bottom: smoothLine([[0, 0.784], [0.141, 0.782], [0.2, 0.8], [0.24, 0.832], [0.283, 0.884], [0.332, 0.951], [0.396, 1.02], [0.46, 1.077], [0.523, 1.104], [0.636, 1.109], [0.877, 1.107], [0.95, 1.112], [0.99, 1.143], [1.02, 1.19], [1.045, 1.27]]),
+    end: 1.045,
+  },
+};
+
 /** Distances along the hood: close together at the rounded nose and at the cowl. */
 const stations = (length: number, end: number, round: number): number[] => [
   ...Array.from({ length: 9 }, (_, i) => (round * (1 - Math.cos((i / 8) * (Math.PI / 2)))) / length),
@@ -45,7 +62,9 @@ export interface HoodShell {
   lining: BufferGeometry;
 }
 
-export const hoodLines = (L: Layout): HoodLines => (L.compact ? ORANGE : BLUE);
+export const hoodLines = (L: Layout): HoodLines => OWN[L.model.id] ?? (L.compact ? ORANGE : BLUE);
+/** Part of a geometry's name: which lines it follows. */
+export const hoodShape = (L: Layout): string => (OWN[L.model.id] ? L.model.id : String(L.compact));
 
 const noseRound = (L: Layout) => (L.compact ? 0.09 : 0.052) * L.q;
 
@@ -89,7 +108,7 @@ export function hoodShell(L: Layout): HoodShell {
   const { hood: H, q } = L;
   const lines = hoodLines(L);
   const length = H.nose - H.dash;
-  const key = `${L.compact}:${H.nose.toFixed(4)}:${H.dash.toFixed(4)}:${H.half}:${q}`;
+  const key = `${hoodShape(L)}:${H.nose.toFixed(4)}:${H.dash.toFixed(4)}:${H.half}:${q}`;
   const us = stations(length, lines.end, noseRound(L));
   const n = us.length - 1;
   const x = (i: number) => H.nose - us[i] * length;

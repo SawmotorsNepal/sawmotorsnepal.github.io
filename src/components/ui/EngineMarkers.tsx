@@ -1,19 +1,18 @@
 import { ENGINE_SCENES, stationsFor } from '../../data/engineScenes';
-import { MACHINES } from '../../data/machines';
 import { driveFor, tractorModel } from '../../data/tractors';
 import { engineMarkers } from '../../lib/engineMarkers';
-import { useExperienceStore } from '../../store/useExperienceStore';
+import { useExperienceStore, useStageSpec } from '../../store/useExperienceStore';
 
 /**
  * Numbered callouts on the running engine; the numbers match the list in the panel. All leader
  * lines come first, so a line never runs across the label of another part.
  */
 export function EngineMarkers() {
-  const product = useExperienceStore((s) => s.activeProduct);
+  const spec = useStageSpec();
   const tractor = tractorModel(useExperienceStore((s) => s.tractor));
   const drive = driveFor(tractor, useExperienceStore((s) => s.drive));
   const stations = ENGINE_SCENES.flatMap((scene) =>
-    stationsFor(scene, MACHINES[product], tractor, drive).map((s, i, all) => ({ ...s, scene, i, key: `${scene}${i}of${all.length}` })),
+    stationsFor(scene, spec, tractor, drive).map((s, i, all) => ({ ...s, scene, i, key: `${scene}${i}of${all.length}` })),
   );
   return (
     <div className="markers" aria-hidden="true">

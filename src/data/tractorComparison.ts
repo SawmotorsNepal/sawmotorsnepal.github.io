@@ -1,16 +1,21 @@
 import { grouped, tidy } from '../lib/text';
-import { AIR_CLEANER, enginePower, engineTorque } from './tractorChapters';
+import { AIR_CLEANER, enginePower, engineTorque, ptoTorque } from './tractorChapters';
 import {
   ALL_TRACTORS,
+  diameters,
   DRIVE_LABEL,
   driveFor,
   drivesOf,
   figuresOf,
+  frontTyres,
   gearsText,
   leftRight,
   liftText,
+  rearTyres,
+  reverseText,
   span,
-  speedText,
+  speedNote,
+  weightText,
   type DriveFigures,
   type DriveType,
   type TractorModel,
@@ -46,7 +51,9 @@ export const TRACTOR_ROWS: readonly TractorRow[] = [
   { group: 'Transmission', label: 'Clutch', value: (m) => m.clutch, key: true },
   { group: 'Transmission', label: 'Gearbox', value: (m) => gearsText(m), key: true },
   { group: 'Transmission', label: 'Type', value: (m) => m.gears?.type },
-  { group: 'Transmission', label: 'Forward speed', value: (m) => m.speed && `${speedText(m)} @${NB}${m.speed.atRpm}${NB}rpm${m.speed.note ? ` (${m.speed.note})` : ''}`, key: true },
+  { group: 'Transmission', label: 'Forward speed', value: (m) => speedNote(m), key: true },
+  { group: 'Transmission', label: 'Reverse speed', value: (m) => reverseText(m) },
+  { group: 'Transmission', label: 'Final drive', value: (m) => m.finalDrive },
   { group: 'Transmission', label: 'Differential lock', value: (m) => m.diffLock },
   { group: 'Transmission', label: 'Front axle', value: (m) => m.frontAxle },
 
@@ -58,6 +65,8 @@ export const TRACTOR_ROWS: readonly TractorRow[] = [
   { group: 'Lift & PTO', label: 'Pump', value: (m) => (m.hydraulics.pumpLpm ? `${m.hydraulics.pumpLpm}${NB}lpm, ${m.hydraulics.system?.toLowerCase()}` : undefined) },
   { group: 'Lift & PTO', label: 'PTO speed', value: (m) => `${m.pto.speeds}${NB}rpm`, key: true },
   { group: 'Lift & PTO', label: 'PTO power', value: (m) => (m.pto.hp ? `${m.pto.hp}${NB}HP` : undefined) },
+  { group: 'Lift & PTO', label: 'PTO torque', value: (m) => ptoTorque(m) },
+  { group: 'Lift & PTO', label: 'PTO shaft', value: (m) => (m.pto.splines ? `${m.pto.splines} splines` : undefined) },
   { group: 'Lift & PTO', label: 'PTO control', value: (m) => m.pto.actuation },
 
   { group: 'Steering & brakes', label: 'Steering', value: (_, f) => f.steering, key: true },
@@ -66,16 +75,16 @@ export const TRACTOR_ROWS: readonly TractorRow[] = [
   { group: 'Steering & brakes', label: 'Turning circle, with brakes', value: (_, f) => leftRight(f.turningMm.withBrakes) },
   { group: 'Steering & brakes', label: 'Turning circle, without brakes', value: (_, f) => leftRight(f.turningMm.withoutBrakes) },
 
-  { group: 'Size & weight', label: 'Weight', value: (_, f) => `${grouped(f.weightKg)}${NB}kg`, key: true },
+  { group: 'Size & weight', label: 'Weight', value: (_, f) => weightText(f), key: true },
   { group: 'Size & weight', label: 'Wheelbase', value: (_, f) => mm(f.wheelbaseMm), key: true },
   { group: 'Size & weight', label: 'Length', value: (_, f) => mm(f.lengthMm) },
   { group: 'Size & weight', label: 'Width', value: (_, f) => mm(f.widthMm) },
   { group: 'Size & weight', label: 'Height', value: (_, f) => `${mm(f.heightMm)}${f.heightNote ? ` (${f.heightNote})` : ''}` },
   { group: 'Size & weight', label: 'Ground clearance', value: (_, f) => mm(f.clearanceMm), key: true },
-  { group: 'Size & weight', label: 'Front track', value: (_, f) => span(f.trackMm.front) },
-  { group: 'Size & weight', label: 'Rear track', value: (_, f) => span(f.trackMm.rear) },
-  { group: 'Size & weight', label: 'Front tyres', value: (_, f) => f.tyres.front, key: true },
-  { group: 'Size & weight', label: 'Rear tyres', value: (_, f) => `${f.tyres.rear}${f.tyres.rearOption ? ` (optional ${f.tyres.rearOption})` : ''}`, key: true },
+  { group: 'Size & weight', label: 'Front track', value: (_, f) => f.trackMm && span(f.trackMm.front) },
+  { group: 'Size & weight', label: 'Rear track', value: (_, f) => f.trackMm && span(f.trackMm.rear) },
+  { group: 'Size & weight', label: 'Front tyres', value: (_, f) => frontTyres(f), key: true },
+  { group: 'Size & weight', label: 'Rear tyres', value: (_, f) => rearTyres(f), key: true },
 
   { group: 'Capacities', label: 'Fuel tank', value: (m) => litres(m.fuelTankL), key: true },
   { group: 'Capacities', label: 'Engine oil', value: (m) => litres(m.engineOilL) },
@@ -125,6 +134,7 @@ const meaning = (v: string) =>
   v
     .toLowerCase()
     .replace(/\u2060/g, '')
+    .replace(/,\s*\d+\s*pr\b/g, '')
     .replace(/(\d)\s*[x-]\s*(?=\d)/g, '$1x')
     .replace(/(\.\d*?)0+(?!\d)/g, '$1')
     .replace(/double clutch/g, 'dual clutch')
@@ -156,8 +166,6 @@ export interface ClassRow {
   value: Value;
 }
 
-const m1 = (n: number | undefined) => (n === undefined ? undefined : String(n / 1000));
-
 export const WORK_ROWS: readonly ClassRow[] = [
   { label: 'Lift, kg', value: (m) => m.hydraulics.liftKg?.map(grouped).join(' / ') },
   { label: 'PTO, rpm', value: (m) => m.pto.speeds.split(',')[0].replace(/ /g, '') },
@@ -168,7 +176,7 @@ export const WORK_ROWS: readonly ClassRow[] = [
 export const DRIVE_ROWS: readonly ClassRow[] = [
   { label: 'Gears', value: (m) => m.gears && `${m.gears.forward}F+${m.gears.reverse}R` },
   { label: 'Top speed, km/h', value: (m) => m.speed?.max },
-  { label: 'Turning circle, m', value: (_, f) => m1(f.turningMm.withBrakes?.l) },
+  { label: 'Turning circle, m', value: (_, { turningMm: { withBrakes: d } }) => d && (d.radiusM ? diameters(d) : String(d.l / 1000)) },
   { label: 'Wheelbase, mm', value: (_, f) => grouped(f.wheelbaseMm) },
   { label: 'Weight, kg', value: (_, f) => grouped(f.weightKg) },
 ];

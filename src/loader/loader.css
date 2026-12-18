@@ -1,0 +1,338 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Loading screen. Inlined into the head of every page by vite.loader.ts, so it is on the very
+   first paint, before the site's own style sheet; it therefore carries its own values.
+
+   The SAW Motors logo stands in grey and fills with gold from below as the page gets ready, in
+   its two inks (letters and arms) like the printed logo. Rings turn around it, a gauge needle
+   runs once round with the count. At 100 the curtain lifts and the page is already in place.
+
+   Everything that moves on its own (waves, rings) is a transform on its own layer, so it keeps
+   moving while the app and the 3D stage occupy the main thread.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.ldr {
+  --bg: #0a0c0f;
+  --gold: #fdb91f;
+  /* Width of the logo; its height is 548 / 1220 of it. */
+  --m: clamp(204px, min(31vw, 40vh), 344px);
+  --wave: 9px;
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  background: var(--bg);
+  color: #f2f4f5;
+  font-family: 'Archivo', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* The lower edge of the curtain is curved; it hangs below the screen until the curtain lifts. */
+.ldr::after {
+  content: '';
+  position: absolute;
+  left: -12%;
+  right: -12%;
+  top: calc(100% - 1px);
+  height: 15vh;
+  background: var(--bg);
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+}
+.ldr__clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* Warm light from below that grows with the count. */
+.ldr__glow {
+  position: absolute;
+  left: 50%;
+  bottom: -36vh;
+  width: max(130vh, 96vw);
+  height: max(65vh, 48vw);
+  transform: translateX(-50%);
+  background: radial-gradient(closest-side, rgba(253, 185, 31, 0.15), rgba(253, 185, 31, 0.05) 52%, rgba(253, 185, 31, 0));
+  opacity: 0.2;
+}
+
+/* Everything is centred on the logo, a little above the middle of the screen. */
+.ldr__stage {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 0;
+  height: 0;
+}
+
+/* ── Rings ── */
+.ldr__ring {
+  --size: calc(var(--m) * var(--d));
+  position: absolute;
+  left: calc(var(--size) / -2);
+  top: calc(var(--size) / -2);
+  width: var(--size);
+  height: var(--size);
+  animation: ldr-ring 1.5s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i) * 90ms) backwards;
+}
+.ldr__ring svg,
+.ldr__gauge svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.ldr__ring svg {
+  animation: ldr-turn var(--turn) linear infinite;
+  will-change: transform;
+}
+.ldr__ring circle,
+.ldr__gauge circle {
+  fill: none;
+}
+.ldr__ring circle {
+  stroke: rgba(255, 255, 255, var(--a));
+  stroke-width: 1;
+}
+.ldr__ring--1 { --d: 1.34; --i: 0; --a: 0.075; }
+.ldr__ring--2 { --d: 1.8; --i: 1; --a: 0.2; --turn: 90s; }
+.ldr__ring--3 { --d: 2.5; --i: 2; --a: 0.085; --turn: 140s; }
+.ldr__ring--4 { --d: 3.4; --i: 3; --a: 0.05; }
+.ldr__ring--5 { --d: 4.6; --i: 4; --a: 0.07; --turn: 220s; }
+.ldr__ring--3 svg { animation-direction: reverse; }
+/* Plain rings stand still. */
+.ldr__ring--1 svg,
+.ldr__ring--4 svg {
+  animation: none;
+}
+
+/* ── Gauge: an arc and its needle tip on the second ring ── */
+.ldr__gauge {
+  --size: calc(var(--m) * 1.8);
+  position: absolute;
+  left: calc(var(--size) / -2);
+  top: calc(var(--size) / -2);
+  width: var(--size);
+  height: var(--size);
+  animation: ldr-ring 1.5s cubic-bezier(0.16, 1, 0.3, 1) 90ms backwards;
+}
+.ldr__gauge svg {
+  transform: rotate(-90deg);
+}
+.ldr__arc {
+  stroke: var(--gold);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 100 100;
+  stroke-dashoffset: 100;
+  filter: drop-shadow(0 0 4px rgba(253, 185, 31, 0.45));
+}
+.ldr__tip {
+  position: absolute;
+  inset: 0;
+}
+.ldr__tip::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: #ffd866;
+  box-shadow:
+    0 0 0 3px rgba(253, 185, 31, 0.16),
+    0 0 16px 3px rgba(253, 185, 31, 0.55);
+}
+
+/* ── Logo ── */
+.ldr__mark {
+  position: absolute;
+  left: calc(var(--m) / -2);
+  top: calc(var(--m) * -0.22459);
+  width: var(--m);
+  height: calc(var(--m) * 0.44918);
+  animation: ldr-rise 1s cubic-bezier(0.16, 1, 0.3, 1) 60ms backwards;
+}
+/* One ink of the logo: grey ground, gold liquid, cut to its silhouette (rules after this file). */
+.ldr__ink {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--base);
+  -webkit-mask: var(--shape) center / 100% 100% no-repeat;
+  mask: var(--shape) center / 100% 100% no-repeat;
+}
+.ldr__ink--dark {
+  --base: #2b2f36;
+  --fill: #fdb91f;
+  --back: #c98a08;
+}
+.ldr__ink--gold {
+  --base: #3d424a;
+  --fill: #ffe39a;
+  --back: #f2c14e;
+}
+/* The liquid: its upper edge is a wave, `--wave` high, above the solid part. Script moves it up. */
+.ldr__liquid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--wave) * -1);
+  bottom: 0;
+  background: linear-gradient(var(--fill), var(--fill)) 0 var(--wave) / 100% 100% no-repeat;
+  transform: translate3d(0, 100%, 0);
+  will-change: transform;
+}
+.ldr__liquid::before,
+.ldr__liquid::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 200%;
+  height: calc(var(--wave) + 1px);
+  background: var(--fill);
+  -webkit-mask: var(--wave-shape) 0 0 / 50% 100% repeat-x;
+  mask: var(--wave-shape) 0 0 / 50% 100% repeat-x;
+  animation: ldr-wave 2.6s linear infinite;
+  will-change: transform;
+}
+/* A second wave behind the first, darker, against the flow. */
+.ldr__liquid::before {
+  background: var(--back);
+  animation-duration: 3.9s;
+  animation-direction: reverse;
+  -webkit-mask-position: 25% 0;
+  mask-position: 25% 0;
+}
+
+/* ── Count ── */
+.ldr__count {
+  position: absolute;
+  left: -120px;
+  width: 240px;
+  top: calc(var(--m) * 0.22459 + clamp(30px, 6.5vh, 58px));
+  margin: 0;
+  text-align: center;
+  white-space: nowrap;
+  font-size: clamp(30px, 2.6vw + 8px, 44px);
+  font-weight: 800;
+  font-stretch: 82%;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  animation: ldr-fade 0.8s ease 0.2s backwards;
+}
+.ldr__pct {
+  margin-left: 0.06em;
+  font-size: 0.62em;
+  vertical-align: 0.42em;
+  color: rgba(242, 244, 245, 0.5);
+}
+
+.ldr__motto {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(26px, 5vh, env(safe-area-inset-bottom));
+  margin: 0;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.36em;
+  text-indent: 0.36em; /* the letter spacing after the last letter, so the words sit in the middle */
+  text-transform: uppercase;
+  color: rgba(242, 244, 245, 0.38);
+  animation: ldr-fade 1.2s ease 0.35s backwards;
+}
+
+/* ── Leaving: the count and the logo rise and fade, the curtain lifts with its curved edge ── */
+.ldr.is-leaving {
+  pointer-events: none;
+  transform: translate3d(0, calc(-100% - 16vh), 0);
+  transition: transform 1.05s cubic-bezier(0.76, 0, 0.24, 1) 0.12s;
+}
+.ldr.is-leaving .ldr__stage {
+  opacity: 0;
+  transform: translate3d(0, -7vh, 0) scale(0.97);
+  transition:
+    opacity 0.55s ease 0.1s,
+    transform 0.9s cubic-bezier(0.76, 0, 0.24, 1) 0.08s;
+}
+.ldr.is-leaving .ldr__motto {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.ldr.is-leaving .ldr__glow {
+  opacity: 0 !important;
+  transition: opacity 0.5s ease;
+}
+
+@keyframes ldr-ring {
+  from {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+}
+@keyframes ldr-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes ldr-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.97);
+  }
+}
+@keyframes ldr-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ldr-wave {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+/* Phones: the gauge ring, 1.8 logo widths, stays inside the screen. */
+@media (max-width: 640px) {
+  .ldr {
+    --m: clamp(172px, 50vw, 250px);
+    --wave: 7px;
+  }
+  .ldr__stage {
+    top: 44%;
+  }
+}
+
+/* While it is up, the page under it waits: its entrance animations start when the curtain lifts. */
+:root[data-loading] #root * {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ldr,
+  .ldr *,
+  .ldr *::before,
+  .ldr *::after {
+    animation: none !important;
+  }
+  .ldr::after {
+    display: none;
+  }
+  .ldr.is-leaving {
+    transform: none;
+    opacity: 0;
+    transition: opacity 0.45s ease;
+  }
+}
+
+@media print {
+  .ldr {
+    display: none;
+  }
+}

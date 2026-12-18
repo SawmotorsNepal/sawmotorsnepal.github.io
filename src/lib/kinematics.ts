@@ -1,4 +1,4 @@
-import { FBL, type BackhoeSpec, type BoomVariant, type CraneSpec, type DipperMode, type LoadChart } from '../data/machines';
+import { FBL, type BackhoeSpec, type BoomVariant, type CraneModelId, type CraneSpec, type DipperMode, type LoadChart, type LoadTable } from '../data/machines';
 import { DEG, clamp, lerp } from './tracks';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -15,14 +15,19 @@ import { DEG, clamp, lerp } from './tracks';
  *   radius        = length · cos(luff) − axisOffset · sin(luff) − reachOffset
  *
  * Two published figures pin the free parameters:
- *   • tip height at +70° fully extended = variant.tipHeightM → Lmax
+ *   • tip height, fully extended at the angle the chart draws = variant.tipHeightM → Lmax
  *   • reach of the standard boom, lowered and fully extended = the last row of its
- *     load chart (FC-15: 12.2 m, FC-21: 16.6 m) → reachOffset
+ *     load chart (FC-15: 12.2 m, FC-21: 16.6 m, FE 250: 16.1 m) → reachOffset
  *
  * The leaflets measure reach from the FRONT AXLE, not from the boom pivot. The offset
  * solved here lands within 30 cm of the rig's own pivot-to-front-axle distance, and
  * reproduces the other arcs on both charts to about their printed ±5 % tolerance. The
- * retracted length is set so that the FC-21 reads 8.4 m high at +70° and 4.2 m out at 0°.
+ * retracted length is set so that the FC-21 reads 8.4 m high at +70° and 4.2 m out at 0°; the
+ * FE 250 chart prints 8.8 m and 4.2 m.
+ *
+ * Pivot and retracted length of the other cranes are measured on the vector side views of
+ * their leaflets. Where a chart prints the height of the head sheaves beside the boom height
+ * (FE 210, FE 300), the sheaves pin the length and the top of the head is added to the reading.
  */
 export interface BoomCalibration {
   pivotHeightM: number;
@@ -32,33 +37,46 @@ export interface BoomCalibration {
   reachOffsetM: number;
   luffMinRad: number;
   luffMaxRad: number;
+  /** Angle at which the chart draws the extended boom; the end of the luffing range on most. */
+  tipRad: number;
+  /** Top of the boom head above its sheaves, where the chart prints both. */
+  headTopM: number;
   sections: 3 | 4;
 }
 
-/** Visual constants per crane (scene units are metres). */
-export const CRANE_RIG = {
+/** Visual constants per crane (scene units are metres). The retracted length can differ between a 3-part and a 4-part boom. */
+export const CRANE_RIG: Readonly<Record<CraneModelId, { pivotHeightM: number; axisOffsetM: number; retractedLengthM: number; retracted3M?: number }>> = {
   fc15: { pivotHeightM: 2.14, axisOffsetM: 0.35, retractedLengthM: 5.9 },
+  fe150: { pivotHeightM: 1.97, axisOffsetM: 0.29, retractedLengthM: 6.5, retracted3M: 5.7 },
   fc21: { pivotHeightM: 2.22, axisOffsetM: 0.385, retractedLengthM: 6.4 },
-} as const;
+  fe210: { pivotHeightM: 2.36, axisOffsetM: 0.36, retractedLengthM: 6.17 },
+  // Its boom hangs under the pin, between the cheeks of the turning upper part.
+  fex360: { pivotHeightM: 2.97, axisOffsetM: -0.14, retractedLengthM: 6.5 },
+  fe250: { pivotHeightM: 2.4, axisOffsetM: 0.415, retractedLengthM: 6.9 },
+  fe300: { pivotHeightM: 1.97, axisOffsetM: 0.53, retractedLengthM: 6.93, retracted3M: 6.53 },
+};
+
+/** How far the 3D boom moves where the leaflet prints no luffing range. Never shown as a figure. */
+const DRAWN_LUFFING = { minDeg: -7, maxDeg: 70 } as const;
 
 export function calibrateBoom(spec: CraneSpec, variant: BoomVariant): BoomCalibration {
-  const { pivotHeightM, axisOffsetM, retractedLengthM } = CRANE_RIG[spec.id];
-  const luffMaxRad = spec.boom.luffMaxDeg * DEG;
-  const luffMinRad = spec.boom.luffMinDeg * DEG;
-  const lengthFor = (tipHeightM: number) => (tipHeightM - pivotHeightM - axisOffsetM * Math.cos(luffMaxRad)) / Math.sin(luffMaxRad);
-  const maxLengthM = lengthFor(variant.tipHeightM);
+  const { pivotHeightM, axisOffsetM, retractedLengthM, retracted3M } = CRANE_RIG[spec.id];
+  const { minDeg, maxDeg } = spec.boom.luffing ?? DRAWN_LUFFING;
+  const angleOf = (v: BoomVariant) => (v.tipAtDeg ?? maxDeg) * DEG;
+  const lengthFor = (v: BoomVariant) => ((v.sheaveHeightM ?? v.tipHeightM) - pivotHeightM - axisOffsetM * Math.cos(angleOf(v))) / Math.sin(angleOf(v));
   const standard = spec.boom.variants[0];
   const chart = spec.loadCharts.find((c) => c.id === standard.loadChartId)!;
   const boomReachM = Math.max(...chart.points.filter((p) => !p.flyJib).map((p) => p.reachM));
-  const reachOffsetM = lengthFor(standard.tipHeightM) - boomReachM;
   return {
     pivotHeightM,
     axisOffsetM,
-    retractedLengthM,
-    maxLengthM,
-    reachOffsetM,
-    luffMinRad,
-    luffMaxRad,
+    retractedLengthM: variant.sections === 3 ? (retracted3M ?? retractedLengthM) : retractedLengthM,
+    maxLengthM: lengthFor(variant),
+    reachOffsetM: lengthFor(standard) - boomReachM,
+    luffMinRad: minDeg * DEG,
+    luffMaxRad: maxDeg * DEG,
+    tipRad: angleOf(variant),
+    headTopM: variant.tipHeightM - (variant.sheaveHeightM ?? variant.tipHeightM),
     sections: variant.sections,
   };
 }
@@ -114,6 +132,26 @@ export function lookupSWL(chart: LoadChart, radiusM: number, flyJib = false): Lo
     if (r <= pts[i].reachM) return { capacityT: pts[i].capacityT, row: i };
   }
   return { capacityT: Number.NaN, row: -1 };
+}
+
+export interface LoadTableLookup {
+  /** Rated capacity in tonnes, or NaN where the table gives none. */
+  capacityT: number;
+  row: number;
+  col: number;
+}
+
+/**
+ * Conservative reading of a table by boom length: the next longer boom and the next larger
+ * radius, never a value in between. Closer in than the first figure of a column, that figure
+ * counts. `jib` is the column for the fly jib, if the table has one and it is fitted.
+ */
+export function lookupTable(table: LoadTable, lengthM: number, radiusM: number, jib = false): LoadTableLookup {
+  const boomColumns = table.lengthsM.filter((_, i) => !/jib/i.test(table.heads?.[i] ?? '')).length;
+  let col = jib && boomColumns < table.lengthsM.length ? boomColumns : table.lengthsM.findIndex((l) => lengthM <= l + 0.06);
+  if (col < 0 || (!jib && col >= boomColumns)) col = boomColumns - 1;
+  const row = table.rows.findIndex(([radius, ...t]) => typeof t[col] === 'number' && radiusM <= radius + 1e-3);
+  return row < 0 ? { capacityT: Number.NaN, row: -1, col } : { capacityT: table.rows[row][col + 1]!, row, col };
 }
 
 /** Fly jib geometry (visual) — the jib tip becomes the hook point when fitted. */

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { NONE, sameFigure, TRACTOR_ROWS, tractorCell } from '../../data/tractorComparison';
-import { ALL_TRACTORS, DRIVE_LABEL, driveFor, drivesOf, productOfModel, TRACTOR_ORDER, TRACTORS, type DriveType, type TractorId, type TractorModel } from '../../data/tractors';
+import { ALL_TRACTORS, cylindersText, DRIVE_LABEL, driveFor, drivesOf, productOfModel, TRACTOR_ORDER, TRACTORS, type DriveType, type TractorId, type TractorModel } from '../../data/tractors';
 import { openProduct } from '../../lib/navigate';
-import { grouped } from '../../lib/text';
+import { countWord, grouped, tidy } from '../../lib/text';
 import { useExperienceStore } from '../../store/useExperienceStore';
 import { Segmented } from './AttachmentToggles';
 import { CompareTable } from './CompareTable';
@@ -11,7 +11,7 @@ import { TractorSilhouette } from './TractorSilhouette';
 type PowerFilter = 'all' | TractorId;
 type DriveFilter = 'any' | DriveType;
 
-const POWER: { id: PowerFilter; label: string }[] = [{ id: 'all', label: 'All ten' }, ...TRACTOR_ORDER.map((id) => ({ id, label: TRACTORS[id].model }))];
+const POWER: { id: PowerFilter; label: string }[] = [{ id: 'all', label: `All ${countWord(ALL_TRACTORS.length)}` }, ...TRACTOR_ORDER.map((id) => ({ id, label: TRACTORS[id].model }))];
 const DRIVES: { id: DriveFilter; label: string }[] = [
   { id: 'any', label: 'Any drive' },
   { id: '2wd', label: '2WD' },
@@ -35,7 +35,7 @@ export function TractorRange() {
   // A class with a single model has nothing beside it, so it opens with the whole range.
   const own: PowerFilter = TRACTORS[product as TractorId]?.models.length > 1 ? (product as TractorId) : 'all';
   const [power, setPower] = useState<PowerFilter>(own);
-  // On a phone ten tractors below each other are endless; there it opens with its own figures.
+  // On a phone a dozen tractors below each other are endless; there it opens with its own figures.
   useEffect(() => {
     if (own === 'all' && product in TRACTORS && matchMedia('(max-width: 760px)').matches) setPower(product as TractorId);
   }, [own, product]);
@@ -70,10 +70,11 @@ export function TractorRange() {
                   <span className="range__name t-display">{m.name}</span>
                   <span className="range__figures">
                     <b>{m.engine.powerHp}&nbsp;HP</b>
+                    <span>{cylindersText(m)}</span>
                     <span>{weight(m, only)}</span>
                     <span>{drivesOf(m).map((d) => DRIVE_LABEL[d]).join(' / ')}</span>
                   </span>
-                  <span className="range__note">{m.highlight}</span>
+                  <span className="range__note">{tidy(m.highlight)}</span>
                 </button>
               </li>
             ))}
@@ -90,8 +91,7 @@ export function TractorRange() {
             </button>
           )}
           <CompareTable
-            variant="ace"
-            columns={models.map((m) => ({ id: m.id, name: m.name, short: m.short, title: `${m.engine.powerHp} HP`, active: m.id === active, onExplore: () => openProduct(productOfModel(m.id), m.id) }))}
+            columns={models.map((m) => ({ id: m.id, name: m.name, short: m.short, title: `${m.engine.powerHp} HP, ${m.engine.cylinders} cyl.`, active: m.id === active, onExplore: () => openProduct(productOfModel(m.id), m.id) }))}
             lines={lines}
           />
         </>

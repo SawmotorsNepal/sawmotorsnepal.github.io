@@ -1,10 +1,11 @@
 import { useRef } from 'react';
-import { changesBetween, DRIVE_ROWS, modelBelow, NONE, WORK_ROWS, type ClassRow } from '../../data/tractorComparison';
+import { changesBetween, DRIVE_ROWS, modelBelow, WORK_ROWS, type ClassRow } from '../../data/tractorComparison';
 import { DRIVE_LABEL, driveFor, drivesOf, figuresOf, productOfModel, tractorModel, TRACTORS, type DriveType, type TractorModel } from '../../data/tractors';
 import { HITCH_PHASES } from '../canvas/machines/tractor/tractorChoreography';
 import { switchTractor } from '../../lib/navigate';
 import { transient, useExperienceStore } from '../../store/useExperienceStore';
 import { Segmented } from './AttachmentToggles';
+import { Changes, ClassTable } from './ModelPanel';
 import { setText, useTicker } from './useTicker';
 
 /** Model and drive of the tractor on stage. Switching keeps the place in the story. */
@@ -32,63 +33,20 @@ function DriveSwitch() {
 export function TractorModelPanel() {
   const { model, drive } = useTractor();
   const below = modelBelow(model);
-  const changes = below ? changesBetween(below, model, drive) : [];
   return (
     <div className="extra">
       <ModelSwitch />
       <DriveSwitch />
-      {below && (
-        <details className="changes">
-          <summary>
-            What changes from the {below.name} <b>{changes.length}</b>
-          </summary>
-          <dl>
-            {changes.map((c) => (
-              <div key={c.label}>
-                <dt>{c.label}</dt>
-                <dd>
-                  <s>{c.from}</s> <span className="changes__to">{c.to}</span>
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </details>
-      )}
+      {below && <Changes from={below.name} changes={changesBetween(below, model, drive)} />}
     </div>
   );
 }
 
-/** The models of one power class side by side, the one on stage marked. */
-function ClassTable({ rows }: { rows: readonly ClassRow[] }) {
+/** The models of one power class side by side, each with the chosen drive where it has it. */
+function PowerClassTable({ rows }: { rows: readonly ClassRow[] }) {
   const { model, drive } = useTractor();
   const { models, model: name } = TRACTORS[productOfModel(model.id)];
-  if (models.length < 2) return null;
-  return (
-    <table className="chart chart--wide chart--class">
-      <thead>
-        <tr>
-          <th>{name}</th>
-          {models.map((m) => (
-            <th key={m.id} className={m === model ? 'is-col' : ''}>
-              {m.short}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => (
-          <tr key={r.label}>
-            <td>{r.label}</td>
-            {models.map((m) => (
-              <td key={m.id} className={m === model ? 'is-col' : ''}>
-                {r.value(m, figuresOf(m, drive)) ?? NONE}
-              </td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
+  return <ClassTable name={name} models={models} active={model} rows={rows.map((r) => ({ label: r.label, value: (m: TractorModel) => r.value(m, figuresOf(m, drive)) }))} />;
 }
 
 /** Chapter 3: what the linkage is doing right now, and the lift figures of the class. */
@@ -104,7 +62,7 @@ export function TractorWorkPanel() {
     <div className="extra">
       <p className="live-note" ref={note} />
       <ModelSwitch />
-      <ClassTable rows={WORK_ROWS} />
+      <PowerClassTable rows={WORK_ROWS} />
       <p className="extra__fine">The lift height, the tool and the speed on screen are illustrative: one turn of the PTO takes 0.11 s at {model.pto.rpm} rpm. Capacity and speeds are the published figures.</p>
     </div>
   );
@@ -113,11 +71,12 @@ export function TractorWorkPanel() {
 /** Chapter 4: two against four driven wheels, and the drive figures of the class. */
 export function TractorDrivePanel() {
   const { model } = useTractor();
+  const siblings = TRACTORS[productOfModel(model.id)].models;
   return (
     <div className="extra">
       <DriveSwitch />
-      <ClassTable rows={DRIVE_ROWS} />
-      {TRACTORS[productOfModel(model.id)].models.length > 1 && <p className="extra__fine">Turning circle: diameter to the left, with one rear wheel braked.</p>}
+      <PowerClassTable rows={DRIVE_ROWS} />
+      {siblings.length > 1 && <p className="extra__fine">Turning circle: diameter{siblings.some((m) => Object.values(m.drives).some((f) => f.turningMm.withBrakes?.radiusM)) ? '' : ' to the left'}, with one rear wheel braked.</p>}
     </div>
   );
 }

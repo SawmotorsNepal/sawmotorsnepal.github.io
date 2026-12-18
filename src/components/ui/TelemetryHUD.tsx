@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react';
-import { MACHINES, enginesOf, fmt, type CompactorSpec, type FormaSpec, type MachineSpec } from '../../data/machines';
+import { enginesOf, fmt, getBoomVariant, type CompactorSpec, type CraneSpec, type FormaSpec, type MachineKind, type TruckCraneSpec } from '../../data/machines';
 import { DRIVE_LABEL, driveFor, figuresOf, liftText, metres, tractorModel, type DriveType, type TractorModel } from '../../data/tractors';
-import { transient, useExperienceStore, type ChapterIndex, type Telemetry } from '../../store/useExperienceStore';
+import { transient, useExperienceStore, useStageSpec, type ChapterIndex, type Telemetry } from '../../store/useExperienceStore';
 import { DIG_PHASES } from '../canvas/machines/backhoe/backhoeChoreography';
 import { COMPACT_PHASES } from '../canvas/machines/compactor/compactorChoreography';
 import { HITCH_PHASES } from '../canvas/machines/tractor/tractorChoreography';
@@ -29,6 +29,7 @@ const stat = (s: string) => () => s;
 
 const SIM_NOTE = 'Simulated from actuator velocity. Illustrative, not a measured value.';
 
+const LUFF_NOTE = 'Angle of the drawn boom. The leaflet gives no luffing range.';
 const ENGINE_NOTE = 'Simulated from the scroll position. Illustrative, not a measured value.';
 
 /** Gauge in the cluster's header for each engine scene. */
@@ -39,7 +40,7 @@ const GAUGES: Record<EngineScene, { label: string; value: (t: Telemetry) => numb
 };
 
 /** Short emission stage for the gauge-sized reading, where the full text is too long. */
-const EMISSION: Partial<Record<MachineSpec['kind'], string>> = { backhoe: 'IIIA / BS III', compactor: 'BS-IV' };
+const EMISSION: Partial<Record<MachineKind, string>> = { backhoe: 'IIIA / BS III', compactor: 'BS-IV' };
 
 /** The compactor has versions, so its readings follow the chosen model and drum. */
 const version = (m: CompactorSpec) => {
@@ -101,8 +102,8 @@ function engineRows(m: FormaSpec, scene: EngineScene): Row[] {
     case 'power':
       return [
         { label: 'Rated power', value: stat(hp), accent: true },
-        { label: 'Engine speed', value: (t) => `${grouped(Math.round((t.engineSpeedPct * rated) / 5000) * 50)} RPM`, sim: ENGINE_NOTE },
-        torque.length ? { label: 'Max torque', value: stat(`${torque.join(' / ')} Nm`) } : { label: 'Rated speed', value: stat(`${grouped(rated)} RPM`) },
+        { label: 'Engine speed', value: (t) => (rated ? `${grouped(Math.round((t.engineSpeedPct * rated) / 5000) * 50)} RPM` : pct(t.engineSpeedPct)), sim: ENGINE_NOTE },
+        ...(torque.length ? [{ label: 'Max torque', value: stat(`${torque.join(' / ')} Nm`) }] : rated ? [{ label: 'Rated speed', value: stat(`${grouped(rated)} RPM`) }] : []),
       ];
     case 'coolant':
       return [
@@ -115,7 +116,7 @@ function engineRows(m: FormaSpec, scene: EngineScene): Row[] {
       return [
         { label: 'Emission stage', value: stat(EMISSION[m.kind] ?? engines[0].emission), accent: true },
         { label: 'Turbo speed', value: (t) => pct(t.engineSpeedPct), sim: ENGINE_NOTE },
-        { label: 'After-treatment', value: stat(m.kind === 'compactor' ? 'AdBlue' : hasAts(m) ? 'ATS' : m.kind === 'crane' ? 'Optional' : 'Not listed') },
+        { label: 'After-treatment', value: stat(m.kind === 'compactor' ? 'AdBlue' : hasAts(m) ? 'ATS' : m.kind === 'crane' && m.engine.afterTreatment ? 'Optional' : 'Not listed') },
         { label: 'Power', value: stat(hp) },
       ];
   }
@@ -159,7 +160,7 @@ function tractorRows(m: TractorModel, drive: DriveType, chapter: ChapterIndex): 
       ];
     }
     case 5:
-      return [{ label: 'Height', value: stat(metres(F.heightMm)), accent: true }, { label: 'Station', value: stat({ open: 'Open seat', canopy: 'Canopy', cabin: 'Cabin, HVAC' }[m.look.station]) }, { label: 'Battery', value: stat(m.electrical.battery) }];
+      return [{ label: 'Height', value: stat(metres(F.heightMm)), accent: true }, { label: 'Station', value: stat({ open: 'Open seat', canopy: 'Canopy', cabin: 'Cabin, HVAC' }[m.look.station]) }, { label: 'Battery', value: stat(m.electrical.battery.split(', ').slice(0, 2).join(', ')) }];
     default:
       return [];
   }
@@ -168,6 +169,7 @@ function tractorRows(m: TractorModel, drive: DriveType, chapter: ChapterIndex): 
 function tractorEngineRows(m: TractorModel, scene: EngineScene): Row[] {
   const e = m.engine;
   const hp: Row = { label: 'Rated power', value: stat(`${e.powerHp} HP`) };
+  const torque: Row = e.maxTorqueNm ? { label: 'Max torque', value: stat(`${e.maxTorqueNm} Nm`) } : { label: 'PTO torque', value: stat(m.pto.torqueNm ? `${m.pto.torqueNm} Nm` : '—') };
   switch (scene) {
     case 'power':
       return [
@@ -175,7 +177,7 @@ function tractorEngineRows(m: TractorModel, scene: EngineScene): Row[] {
         e.ratedRpm
           ? { label: 'Engine speed', value: (t) => `${grouped(Math.round((t.engineSpeedPct * e.ratedRpm!) / 5000) * 50)} rpm`, sim: ENGINE_NOTE }
           : { label: 'Engine speed', value: (t) => pct(t.engineSpeedPct), sim: ENGINE_NOTE },
-        { label: 'Max torque', value: stat(`${e.maxTorqueNm} Nm`) },
+        torque,
         { label: 'Cylinders', value: stat(String(e.cylinders)) },
       ];
     case 'coolant':
@@ -189,34 +191,72 @@ function tractorEngineRows(m: TractorModel, scene: EngineScene): Row[] {
       return [
         { label: 'Breathing', value: stat(e.turbo ? 'Turbo' : 'Natural'), accent: true },
         e.turbo ? { label: 'Turbo speed', value: (t) => pct(t.engineSpeedPct), sim: ENGINE_NOTE } : { label: 'Displacement', value: stat(`${grouped(e.displacementCc)} cc`) },
-        { label: 'Max torque', value: stat(`${e.maxTorqueNm} Nm`) },
+        torque,
         hp,
       ];
   }
 }
 
-function rowsFor(m: Exclude<MachineSpec, { kind: 'tractor' }>, chapter: ChapterIndex): Row[] {
+const swl: Row = { label: 'SWL (table)', value: (t) => (Number.isNaN(t.swlT) ? (t.supportPct < 98 ? 'on outriggers' : 'off table') : fmt.t(t.swlT)), accent: true };
+const turned: Row = { label: 'Slew angle', value: (t) => `${Math.round(t.slewDeg) % 360}°` };
+
+/** FEX 360 on its outriggers: the load table of the slewing duty, with the radius from the ring. */
+const slewRows = (chapter: 3 | 4, m: CraneSpec): Row[] => [
+  ...(chapter === 4 ? [{ label: 'Articulation', value: (t: Telemetry) => `${deg(t.steerDeg)} / ±${m.steering.articulationDeg}°` }] : [{ label: 'Luff angle', value: (t: Telemetry) => deg(t.luffDeg) }, { label: 'Boom length', value: (t: Telemetry) => m1(t.boomLengthM) }]),
+  { label: 'Outriggers', value: (t) => pct(t.supportPct), minor: chapter === 3 },
+  { ...turned, accent: chapter === 4 },
+  { label: 'Radius', value: (t) => m1(t.radiusM) },
+  { ...swl, accent: chapter === 3 },
+];
+
+function truckRows(m: TruckCraneSpec, chapter: ChapterIndex): Row[] {
+  const luff: Row = { label: 'Derrick angle', value: (t) => deg(t.luffDeg) };
+  const length: Row = { label: 'Boom length', value: (t) => m1(t.boomLengthM) };
+  switch (chapter) {
+    case 1:
+      return [{ label: 'Lifting capacity', value: stat(`${m.capacityT} T`), accent: true }, { label: 'Total weight', value: stat(fmt.kg(m.operatingWeightKg)) }, { label: 'Boom', value: stat(`${m.boom.lengthsM[0]} to ${Math.max(...m.boom.lengthsM)} m`) }, { label: 'Power', value: stat(`${m.engine.powerHp} HP`) }];
+    case 2:
+      return [{ label: 'Lift circuit load', value: (t) => pct(t.pressurePct), accent: true, sim: SIM_NOTE }, { label: 'Derricking cylinder', value: (t) => flow(t.flowDir) }, luff, turned];
+    case 3:
+      return [luff, length, { label: 'Radius', value: (t) => m1(t.radiusM) }, { label: 'Tip height', value: (t) => m1(t.tipHeightM) }, swl];
+    case 4:
+      return [{ label: 'Front wheels', value: (t) => deg(t.steerDeg) }, { label: 'Outriggers', value: (t) => pct(t.supportPct) }, { ...turned, accent: true }, { label: 'Top speed', value: stat(`${m.topSpeedKmh} km/h`), minor: true }];
+    case 5:
+      return [
+        { label: 'Hook height', value: (t) => m1(t.hookHeightM) },
+        { label: 'Lattice jib', value: () => ({ none: 'Folded', short: `${m.jib.lengthsM[0]} m`, long: `${m.jib.lengthsM[1]} m` })[useExperienceStore.getState().attachments.latticeJib], accent: true },
+        { label: 'Offset', value: () => (useExperienceStore.getState().attachments.latticeJib === 'none' ? '—' : `${useExperienceStore.getState().attachments.jibOffset}°`) },
+      ];
+    default:
+      return [];
+  }
+}
+
+function rowsFor(m: FormaSpec, chapter: ChapterIndex, variantId: string): Row[] {
   if (m.kind === 'compactor') return compactorRows(m, chapter);
+  if (m.kind === 'truck') return truckRows(m, chapter);
   if (m.kind === 'crane') {
+    if (m.slewing && (chapter === 4 || (chapter === 3 && getBoomVariant(m, variantId).slews))) return slewRows(chapter, m);
     const firstRadius = m.loadCharts[0].points[0].reachM;
+    const luff: Row = { label: 'Boom luff', value: (t) => deg(t.luffDeg), sim: m.boom.luffing ? undefined : LUFF_NOTE };
     switch (chapter) {
       case 1:
         return [
           { label: 'Lifting capacity', value: stat(`${m.capacityT} T`), accent: true },
           { label: 'Operating weight', value: stat(fmt.kg(m.operatingWeightKg)) },
           { label: 'Drive', value: stat(m.drive) },
-          { label: 'Boom luff', value: (t) => deg(t.luffDeg) },
+          luff,
         ];
       case 2:
         return [
           { label: 'Lift circuit load', value: (t) => pct(t.pressurePct), accent: true, sim: SIM_NOTE },
           { label: 'Lift cylinders', value: (t) => flow(t.flowDir) },
-          { label: 'Boom luff', value: (t) => deg(t.luffDeg) },
+          luff,
           { label: 'Articulation', value: (t) => deg(t.steerDeg) },
         ];
       case 3:
         return [
-          { label: 'Luff angle', value: (t) => deg(t.luffDeg) },
+          { ...luff, label: 'Luff angle' },
           { label: 'Boom length', value: (t) => m1(t.boomLengthM) },
           // The chart starts here; with the boom fully up the hook hangs closer in than that.
           { label: 'Radius', value: (t) => (t.radiusM < firstRadius ? `< ${firstRadius} m` : m1(t.radiusM)) },
@@ -228,7 +268,9 @@ function rowsFor(m: Exclude<MachineSpec, { kind: 'tractor' }>, chapter: ChapterI
           { label: 'Articulation', value: (t) => `${deg(t.steerDeg)} / ±${m.steering.articulationDeg}°`, accent: true },
           { label: 'Front outriggers', value: (t) => pct(t.supportPct) },
           { label: 'Turning radius', value: stat(`${m.steering.turningRadiusM} m`) },
-          { label: 'Top / creep speed', value: stat(`${m.performance.topSpeedKmh} / ${m.performance.creepSpeedKmh} km/h`), minor: true },
+          m.performance.creepSpeedKmh
+            ? { label: 'Top / creep speed', value: stat(`${m.performance.topSpeedKmh} / ${m.performance.creepSpeedKmh} km/h`), minor: true }
+            : { label: 'Top speed', value: stat(`${m.performance.topSpeedKmh} km/h`), minor: true },
         ];
       case 5:
         return [
@@ -292,13 +334,14 @@ export function TelemetryHUD() {
   const scene = useExperienceStore((s) => s.scene);
   const engine = scene && scene !== 'hydraulics' ? scene : null;
   const gauge = engine ? GAUGES[engine] : null;
-  const m = MACHINES[product];
+  const m = useStageSpec();
+  const variantId = useExperienceStore((s) => s.boomVariantId);
   const tractor = tractorModel(useExperienceStore((s) => s.tractor));
   const drive = driveFor(tractor, useExperienceStore((s) => s.drive));
   const rows = useMemo(() => {
     if (m.kind === 'tractor') return engine ? tractorEngineRows(tractor, engine) : tractorRows(tractor, drive, chapter);
-    return engine ? engineRows(m, engine) : rowsFor(m, chapter);
-  }, [m, tractor, drive, chapter, engine]);
+    return engine ? engineRows(m, engine) : rowsFor(m, chapter, variantId);
+  }, [m, tractor, drive, chapter, engine, variantId]);
   const { label: gaugeLabel } = gauge ?? { label: 'Circuit load' };
   const values = useRef<(HTMLElement | null)[]>([]);
   const root = useRef<HTMLDivElement>(null);

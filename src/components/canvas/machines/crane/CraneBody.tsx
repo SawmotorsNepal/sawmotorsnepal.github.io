@@ -1,23 +1,24 @@
 import { arcPoints, geo, plate, sheet, type Corner, type V3 } from '../../parts/geometry';
 import { useMats } from '../../parts/MachineMaterials';
-import { CanvasDecal, drawPanel, drawTicks, drawWordmark } from '../../parts/CanvasDecals';
+import { CanvasDecal, drawAcCabin, drawFourByFour, drawPanel, drawTicks, drawWordmark } from '../../parts/CanvasDecals';
 import { Beacon, CabShell, Dashboard, Levers, Mirror, OperatorSeat, SteeringColumn, Tube } from '../../parts/Cabin';
 import { along, Bolts, GrabLoop, Louvres } from '../../parts/Details';
 import { Strut } from '../../parts/Strut';
 import type { Layout } from './craneLayout';
+import { piece } from '../../explorer/piece';
 
 /**
- * Painted bodywork of both cranes. Outlines are in leaflet metres (see craneLayout.ts):
+ * Painted bodywork of all cranes. Outlines are in leaflet metres (see craneLayout.ts):
  * `L.at([...])` places them, so the numbers can be checked against the printed side view.
  */
 
 const zs = [1, -1] as const;
 type Vec = [number, number, number];
 
-/** Counterweight, black centre body, engine hood, rear wheel arches. */
-export function RearBody({ L }: { L: Layout }) {
+/** Counterweight, black centre body, engine hood, rear wheel arches. `fourByFour`: the lettering under the logo. */
+export function RearBody({ L, fourByFour = false }: { L: Layout; fourByFour?: boolean }) {
   const mats = useMats();
-  const { X, Y, R, arch, kx, ky, kz, halfW, rearAxle } = L;
+  const { X, Y, R, arch, ky, kz, halfW, rearAxle, tailK } = L;
   const wheel = (r: number, from: number, to: number, n = 18) => arcPoints(rearAxle, R, r, from, to, n);
   const half = halfW - 0.02;
   const rearFace = X(-1.61);
@@ -53,14 +54,19 @@ export function RearBody({ L }: { L: Layout }) {
         {zs.map((s) => (
           <group key={s}>
             <mesh geometry={geo.box(0.004, Y(0.78), 0.34 * kz, 0)} material={mats.chevron} position={[-0.002, Y(1.09), s * (half - 0.2 * kz)]} />
-            <mesh geometry={plate([[0.02, Y(0.69)], [0.34 * kx, Y(0.46)], [0.34 * kx, Y(1.48)], [0.02, Y(1.48)]], 0.004, { bevel: 0 })} material={mats.chevron} position={[0, 0, s * (half + 0.002)]} />
-            <group position={[0.72 * kx, Y(1.27), s * (half + 0.003)]} rotation={[0, s > 0 ? 0 : Math.PI, 0]}>
-              <CanvasDecal id="panel-logo-side" width={0.5 * kx} height={0.19 * ky} px={512} draw={drawPanel('', { logo: true })} />
+            <mesh geometry={plate([[0.02, Y(0.69)], [0.34 * tailK, Y(0.46)], [0.34 * tailK, Y(1.48)], [0.02, Y(1.48)]], 0.004, { bevel: 0 })} material={mats.chevron} position={[0, 0, s * (half + 0.002)]} />
+            <group position={[0.72 * tailK, Y(1.27), s * (half + 0.003)]} rotation={[0, s > 0 ? 0 : Math.PI, 0]}>
+              <CanvasDecal id="panel-logo-side" width={0.5 * tailK} height={0.19 * ky} px={512} draw={drawPanel('', { logo: true })} />
             </group>
-            <mesh geometry={plate([[0, 0], [0.07, 0], [0.11, 0.16 * ky], [0.04, 0.16 * ky]], 0.003, { bevel: 0 })} material={mats.trim} position={[1.06 * kx, Y(1.19), s * (half + 0.002)]} />
-            <mesh geometry={geo.box(0.11, 0.055, 0.008, 0.004)} material={mats.reflector} position={[0.28 * kx, Y(1.47), s * (half + 0.004)]} />
-            <GrabLoop position={[0.3 * kx, Y(1.5), s * 0.86 * kz]} width={0.2} height={0.19 * ky} rotation={[0, 0, 0]} />
-            <GrabLoop position={[0.3 * kx, Y(1.5), s * 0.66 * kz]} width={0.2} height={0.19 * ky} rotation={[0, 0, 0]} />
+            {fourByFour && (
+              <group position={[0.6 * tailK, Y(1.04), s * (half + 0.003)]} rotation={[0, s > 0 ? 0 : Math.PI, 0]}>
+                <CanvasDecal id="4x4" width={0.36} height={0.153} px={512} draw={drawFourByFour} />
+              </group>
+            )}
+            <mesh geometry={plate([[0, 0], [0.07, 0], [0.11, 0.16 * ky], [0.04, 0.16 * ky]], 0.003, { bevel: 0 })} material={mats.trim} position={[1.06 * tailK, Y(1.19), s * (half + 0.002)]} />
+            <mesh geometry={geo.box(0.11, 0.055, 0.008, 0.004)} material={mats.reflector} position={[0.28 * tailK, Y(1.47), s * (half + 0.004)]} />
+            <GrabLoop position={[0.3 * tailK, Y(1.5), s * 0.86 * kz]} width={0.2} height={0.19 * ky} rotation={[0, 0, 0]} />
+            <GrabLoop position={[0.3 * tailK, Y(1.5), s * 0.66 * kz]} width={0.2} height={0.19 * ky} rotation={[0, 0, 0]} />
             <group position={[-0.01, Y(1.42), s * (half - 0.1)]}>
               <mesh geometry={geo.box(0.03, 0.09, 0.15, 0.01)} material={mats.tailLight} />
               <mesh geometry={geo.box(0.026, 0.05, 0.08, 0.008)} material={mats.reflector} position={[0, -0.09, 0]} />
@@ -118,14 +124,14 @@ function EngineHood({ L }: { L: Layout }) {
       {/* black equipment box in front of the opening (left) */}
       <mesh geometry={geo.box(0.5 * kx, 0.23 * ky, 0.2, 0.02)} material={mats.graphite} position={[X(-0.24), Y(1.62), w / 2 + 0.08]} />
       {/* exhaust stack, bent to the rear */}
-      <group position={[sx, sy, sz]}>
+      <group position={[sx, sy, sz]} userData={piece('cooling:exhaust')}>
         <mesh geometry={geo.cylY0(0.055, L.stack.height, 24)} material={mats.blackGloss} />
         <mesh geometry={geo.torus(0.1, 0.055, Math.PI / 2)} material={mats.blackGloss} position={[-0.1, L.stack.height, 0]} />
         <mesh geometry={geo.cylZ(0.055, 0.07, 24)} material={mats.blackGloss} position={[-0.13, L.stack.height + 0.1, 0]} rotation={[0, Math.PI / 2, 0]} />
         <mesh geometry={geo.cylZ(0.045, 0.004, 24)} material={mats.trim} position={[-0.167, L.stack.height + 0.1, 0]} rotation={[0, Math.PI / 2, 0]} />
       </group>
       {/* air pre-cleaner */}
-      <group position={L.airCleaner as Vec}>
+      <group position={L.airCleaner as Vec} userData={piece('cooling:air-cleaner')}>
         <mesh geometry={geo.cylY0(0.055, 0.1, 24)} material={mats.graphite} />
         <mesh geometry={geo.cyl(0.13, 0.105, 0.04, 32)} material={mats.trim} position={[0, 0.11, 0]} />
         <mesh geometry={geo.cyl(0.13, 0.13, 0.06, 32)} material={mats.steel} position={[0, 0.16, 0]} />
@@ -135,8 +141,8 @@ function EngineHood({ L }: { L: Layout }) {
   );
 }
 
-/** Black front body with checker deck, lamp housings, white bumper, wheel guards. */
-export function FrontBody({ L }: { L: Layout }) {
+/** Black front body with checker deck, lamp housings and white bumper. The FEX 360 has a bumper of its own; `foot` is the plate behind the boom tower. */
+export function FrontBody({ L, bumper = true, foot = true }: { L: Layout; bumper?: boolean; foot?: boolean }) {
   const mats = useMats();
   const { X, Y, R, arch, kx, ky, kz, halfW, frontAxle } = L;
   const wheel = (r: number, from: number, to: number, n = 18) => arcPoints(frontAxle, R, r, from, to, n);
@@ -151,7 +157,7 @@ export function FrontBody({ L }: { L: Layout }) {
     <group>
       {/* chassis and boom tower foot */}
       <mesh geometry={geo.box(X(4.95) - X(2.0), L.frameTop - Y(0.38), 0.8 * kz, 0.04)} material={mats.graphite} position={[(X(4.95) + X(2.0)) / 2, (L.frameTop + Y(0.38)) / 2, -0.1 * kz]} />
-      <mesh geometry={geo.box(0.62 * kx, 0.05, 0.62 * kz, 0.015)} material={mats.paint} position={[X(1.98), Y(1.42), 0]} />
+      {foot && <mesh geometry={geo.box(0.62 * kx, 0.05, 0.62 * kz, 0.015)} material={mats.paint} position={[X(1.98), Y(1.42), 0]} />}
 
       <mesh geometry={plate(over([[X(3.62), Y(0.78)], [X(3.88), deckY]]), w, { bevel: 0.018 })} material={mats.graphite} position={[0, 0, z]} />
       <mesh geometry={plate(over([[X(2.78), Y(0.66), 0.05], [X(2.78), deckY, 0.03]]), w, { bevel: 0.018 })} material={mats.graphite} position={[0, 0, -z]} />
@@ -168,7 +174,7 @@ export function FrontBody({ L }: { L: Layout }) {
 
       {/* lamp housings at the corners */}
       {zs.map((s) => (
-        <group key={`lh${s}`} position={[X(5.1), Y(1.09), s * (half - 0.32 * kz)]}>
+        <group key={`lh${s}`} position={[X(5.1), Y(1.09), s * (half - 0.32 * kz)]} userData={piece('electrical:lamps')}>
           <mesh geometry={geo.box(0.1, Y(0.25), 0.6 * kz, 0.025)} material={mats.trim} position={[-0.03, 0, 0]} />
           {[-0.075, 0.1].map((o) => (
             <group key={o} position={[0.022, 0, s * o * kz - s * 0.04]}>
@@ -180,28 +186,32 @@ export function FrontBody({ L }: { L: Layout }) {
         </group>
       ))}
 
-      {/* bumper: white centre, lower ends with chevrons */}
-      <mesh geometry={geo.box(B.x1 - B.x0 + 0.02, Y(0.5), 2 * (half - 0.36 * kz), 0.025)} material={mats.paint} position={[(B.x0 + B.x1) / 2 + 0.01, Y(0.7), 0]} />
-      {zs.map((s) => (
-        <group key={`bp${s}`} position={[0, 0, s * (half - 0.18 * kz)]}>
-          <mesh geometry={geo.box(B.x1 - B.x0, B.y1 - B.y0, 0.37 * kz, 0.02)} material={mats.paint} position={[(B.x0 + B.x1) / 2 - 0.02, (B.y0 + B.y1) / 2, 0]} />
-          <mesh geometry={geo.box(0.004, B.y1 - B.y0 - 0.03, 0.31 * kz, 0)} material={mats.chevron} position={[B.x1 - 0.018, (B.y0 + B.y1) / 2, s * 0.015]} />
-          <mesh geometry={geo.box(0.03, 0.05, 0.09, 0.01)} material={mats.steel} position={[B.x1, Y(0.8), s * 0.1]} />
-          <Bolts axis="x" at={[[B.x1 - 0.016, Y(0.8), -s * 0.16 * kz], [B.x1 - 0.016, Y(0.74), -s * 0.16 * kz]]} radius={0.012} />
-        </group>
-      ))}
-      <group position={[B.x1 + 0.022, Y(0.72), 0]} rotation={[0, Math.PI / 2, 0]}>
-        <mesh geometry={geo.box(0.62, 0.27 * ky, 0.006, 0.003)} material={mats.paint} />
-        <Bolts at={[[-0.285, 0.11 * ky, 0.004], [0.285, 0.11 * ky, 0.004], [-0.285, -0.11 * ky, 0.004], [0.285, -0.11 * ky, 0.004]]} radius={0.009} />
-        <group position={[0, 0.02, 0.0045]}>
-          <CanvasDecal id="wordmark" width={0.52} height={0.139} draw={drawWordmark} />
-        </group>
-        <mesh geometry={geo.box(0.13, 0.08, 0.05, 0.012)} material={mats.graphite} position={[0, -Y(0.26), 0.01]} />
-        <mesh geometry={geo.cylY0(0.016, 0.12, 14)} material={mats.steel} position={[0, -Y(0.3), 0.04]} />
-      </group>
+      {bumper && (
+        <>
+          {/* bumper: white centre, lower ends with chevrons */}
+          <mesh geometry={geo.box(B.x1 - B.x0 + 0.02, Y(0.5), 2 * (half - 0.36 * kz), 0.025)} material={mats.paint} position={[(B.x0 + B.x1) / 2 + 0.01, Y(0.7), 0]} />
+          {zs.map((s) => (
+            <group key={`bp${s}`} position={[0, 0, s * (half - 0.18 * kz)]}>
+              <mesh geometry={geo.box(B.x1 - B.x0, B.y1 - B.y0, 0.37 * kz, 0.02)} material={mats.paint} position={[(B.x0 + B.x1) / 2 - 0.02, (B.y0 + B.y1) / 2, 0]} />
+              <mesh geometry={geo.box(0.004, B.y1 - B.y0 - 0.03, 0.31 * kz, 0)} material={mats.chevron} position={[B.x1 - 0.018, (B.y0 + B.y1) / 2, s * 0.015]} />
+              <mesh geometry={geo.box(0.03, 0.05, 0.09, 0.01)} material={mats.steel} position={[B.x1, Y(0.8), s * 0.1]} />
+              <Bolts axis="x" at={[[B.x1 - 0.016, Y(0.8), -s * 0.16 * kz], [B.x1 - 0.016, Y(0.74), -s * 0.16 * kz]]} radius={0.012} />
+            </group>
+          ))}
+          <group position={[B.x1 + 0.022, Y(0.72), 0]} rotation={[0, Math.PI / 2, 0]}>
+            <mesh geometry={geo.box(0.62, 0.27 * ky, 0.006, 0.003)} material={mats.paint} />
+            <Bolts at={[[-0.285, 0.11 * ky, 0.004], [0.285, 0.11 * ky, 0.004], [-0.285, -0.11 * ky, 0.004], [0.285, -0.11 * ky, 0.004]]} radius={0.009} />
+            <group position={[0, 0.02, 0.0045]}>
+              <CanvasDecal id="wordmark" width={0.52} height={0.139} draw={drawWordmark} />
+            </group>
+            <mesh geometry={geo.box(0.13, 0.08, 0.05, 0.012)} material={mats.graphite} position={[0, -Y(0.26), 0.01]} />
+            <mesh geometry={geo.cylY0(0.016, 0.12, 14)} material={mats.steel} position={[0, -Y(0.3), 0.04]} />
+          </group>
+        </>
+      )}
       {/* mirrors on stalks */}
       {zs.map((s) => (
-        <group key={`mr${s}`} position={[X(4.55), deckY, s * (half - 0.16)]}>
+        <group key={`mr${s}`} position={[X(4.55), deckY, s * (half - 0.16)]} userData={piece('cabin:mirrors')}>
           <mesh geometry={geo.cylY0(0.012, Y(0.28), 10)} material={mats.trim} />
           <Mirror position={[0, Y(0.36), 0]} height={0.2} width={0.18} yaw={s * 0.2} />
         </group>
@@ -223,8 +233,16 @@ export function WheelGuard({ x0, x1, y, z, side }: { x0: number; x1: number; y: 
   );
 }
 
-/** ROPS cab on the left: black frame, curved windscreen, glazed door with a painted lower edge. */
-export function CraneCab({ L, beacon }: { L: Layout; beacon: boolean }) {
+const DOOR_SWEEP: readonly (readonly Corner[])[] = [
+  [[2.605, 1.08], [2.7, 0.985], [3.0, 0.93]],
+  [[3.11, 0.912], [3.44, 0.862], [3.585, 0.872], [3.67, 0.915]],
+];
+
+/**
+ * Cab on the right: black frame, curved windscreen, glazed door with a painted lower edge. `ac`
+ * adds the cooling unit on the roof and the lettering, `look` the stripes of the FE cranes.
+ */
+export function CraneCab({ L, beacon, ac, look = 'plain' }: { L: Layout; beacon: boolean; ac: boolean; look?: 'plain' | 'grey' | 'orange' }) {
   const mats = useMats();
   const { X, Y, ky, cabHalfW: w } = L;
   const front: Corner[] = L.at([[3.857, 1.33], [3.86, 1.46], [3.825, 1.63], [3.75, 1.81], [3.63, 1.99], [3.47, 2.13], [3.28, 2.215], [3.1, 2.245]]);
@@ -254,12 +272,41 @@ export function CraneCab({ L, beacon }: { L: Layout; beacon: boolean }) {
       <mesh geometry={plate(L.at([[2.66, 0.407, 0.04], [3.61, 0.407, 0.04], [3.665, 0.715], [2.59, 0.715]]), w * 2, { bevel: 0.018 })} material={mats.paint} />
       <mesh geometry={geo.box(0.2, 0.1, 0.012, 0.01)} material={mats.trim} position={[X(3.28), Y(0.5), w]} />
       <mesh geometry={geo.box(0.3, 0.03, 0.12, 0.01)} material={mats.checker} position={[X(3.28), Y(0.43), w + 0.05]} />
+      {look !== 'plain' && (
+        <group position={[0, 0, w + 0.003]}>
+          {/* sweep across the lower edge of the door, interrupted by the door post */}
+          {DOOR_SWEEP.map((line, i) => (
+            <mesh key={i} geometry={sheet(L.at(line), -0.024, 0.004)} material={mats.trim} />
+          ))}
+          {look === 'orange' && DOOR_SWEEP.map((line, i) => <mesh key={i} geometry={sheet(L.at(line.map(([x, y]): Corner => [x + 0.006, y - 0.04])), -0.045, 0.004)} material={mats.reflector} />)}
+          {/* bar and ticks on the sill */}
+          {look === 'grey' && (
+            <>
+              <mesh geometry={plate(L.at([[2.665, 0.69], [3.07, 0.69], [3.035, 0.605], [2.72, 0.605]]), 0.004, { bevel: 0 })} material={mats.trim} />
+              {[3.14, 3.31, 3.43].map((x, i) => (
+                <mesh key={x} geometry={plate(L.at([[x + 0.03, 0.69], [x + (i ? 0.1 : 0.13), 0.69], [x + (i ? 0.07 : 0.1), 0.605], [x, 0.605]]), 0.004, { bevel: 0 })} material={i ? mats.trim : mats.pearl} />
+              ))}
+            </>
+          )}
+        </group>
+      )}
       {/* door furniture */}
       <mesh geometry={geo.box(0.03, 0.1, 0.03, 0.008)} material={mats.trim} position={[X(3.07), Y(1.13), w + 0.018]} />
       <mesh geometry={geo.box(0.1, 0.12, 0.02, 0.01)} material={mats.trim} position={[X(2.72), Y(0.84), w + 0.012]} />
       <Tube points={[[X(3.82), Y(1.36), w + 0.02], [X(3.88), Y(1.42), w + 0.06], [X(3.86), Y(1.62), w + 0.06], [X(3.8), Y(1.68), w + 0.02]]} radius={0.012} />
       <Strut from={[X(3.885), Y(1.34), -0.12]} to={[X(3.74), Y(1.92), 0.2]} radius={0.009} material={mats.trim} />
-      <Beacon position={[X(2.62), Y(2.27), w * 0.4]} on={beacon} />
+      <Beacon position={[X(2.62), Y(2.27) + (ac ? 0.14 : 0), w * 0.4]} on={beacon} />
+      {ac && (
+        <>
+          <group position={[X(2.78), Y(2.27) + 0.06, 0]}>
+            <mesh geometry={plate([[-0.3, -0.07, 0.02], [0.32, -0.07, 0.02], [0.26, 0.085, 0.04], [-0.27, 0.085, 0.04]], w * 1.55, { bevel: 0.02 })} material={mats.trim} />
+            <Louvres position={[0, 0, w * 0.775 + 0.012]} width={0.4} height={0.1} slats={4} />
+          </group>
+          <group position={[X(2.8), Y(1.345), w + 0.012]}>
+            <CanvasDecal id="ac-cabin" width={0.3} height={0.05} px={512} draw={drawAcCabin} />
+          </group>
+        </>
+      )}
 
       <OperatorSeat position={[X(2.86), Y(0.76), 0]} height={0.46 * ky} />
       <Dashboard position={[X(3.58), Y(1.28), 0]} width={w * 1.5} />

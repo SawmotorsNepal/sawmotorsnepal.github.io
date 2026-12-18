@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
 import { useThree } from '@react-three/fiber';
 import type { DirectionalLight, Mesh, ShadowMaterial } from 'three';
-import { FORMA_ORDER, type ProductId } from '../../../data/machines';
+import { ALL_FORMA, type ModelId, type ProductId } from '../../../data/machines';
 import { STORY } from '../../../data/homeStory';
 import shapes from '../../../assets/stage/shapes.json';
-import { pathOf } from '../../../data/routes';
-import { ALL_TRACTORS, productOfModel, type DriveType, type TractorModelId } from '../../../data/tractors';
+import { formaRoute, pathOf, tractorRoute, type Route } from '../../../data/routes';
+import { ALL_TRACTORS, type DriveType, type TractorModelId } from '../../../data/tractors';
 import { framing } from '../../../lib/freeArea';
 import { play, stage, wake, type Joints, type StudioView } from '../../../lib/stage';
 import { lerp } from '../../../lib/tracks';
@@ -19,6 +19,7 @@ import { isSmall, mp4, standardColours, type Sample } from './mp4';
  *   - the pictures of the front page, still and loop: groups, doors, services → src/assets/home/
  *   - a still per scene of the story                                          → src/assets/home/
  *   - one preview picture per machine page, for shared links                  → public/og/
+ *   - a small cut-out per machine for the search and the lists               → src/assets/thumbs/
  *   - one picture per machine that fills the stage of a phone while it loads  → src/assets/stage/
  *     (with shapes.json, their proportions)
  * Run it again after a change to a machine, the lights or the camera. `#record:group|og-ace`
@@ -48,7 +49,7 @@ const ENGINE_AT = 1.41407;
 
 interface Subject {
   product: ProductId;
-  model?: TractorModelId;
+  model?: ModelId;
   drive?: DriveType;
   fitted?: Partial<AttachmentState>;
   /** Stretch of the machine's chapters, played forth and back once per loop. */
@@ -76,6 +77,8 @@ interface StudioJob extends File, Subject {
   area: readonly [number, number, number, number];
   /** The picture shows this many times that view: the same machine with more studio around it. */
   beyond?: number;
+  /** Without the studio around it: the picture stays transparent. */
+  cut?: true;
   /** Takes the camera of a machine's own page. The front page's keeps room for what it plays. */
   page?: 'machine';
 }
@@ -123,7 +126,8 @@ const GROUPS: readonly CutoutJob[] = [
     name: 'group-forma',
     layers: [
       {
-        product: 'fc21',
+        product: 'crane',
+        model: 'fc21',
         rig: REST,
         // Boom up, hook down to the load and back, boom down
         joints: { luff: [[0, 26], [0.34, 41], [0.64, 41], [0.98, 26]], rope: [[0.26, 1.2], [0.47, 3.1], [0.53, 3.1], [0.74, 1.2]], sway: [[0, 1.5]] },
@@ -162,7 +166,7 @@ const CUTOUTS: readonly CutoutJob[] = [
   // The crankshaft makes four whole turns, two cycles of every cylinder; what flows fades over.
   single('service-parts', { ...SHORT, ...SERVICE, ground: NAVY, fade: 14 }, { product: 'ace75', model: 'ace6500', rig: [ENGINE_AT, ENGINE_AT], engine: true, view: from(70, 16, 0.53, 0.56, 0.5, [0.9, 1.15, 0]) }),
   single('service-service', { ...SHORT, ...SERVICE, ground: NAVY, fade: 14 }, { product: 'fbl', rig: [1.1, 1.148], joints: { loaderLift: [[0, -16], [0.5, 14], [1, -16]], loaderBucket: [[0, 40], [0.5, 12], [1, 40]] }, view: from(60, 10, 0.5, 0.5, 0.155, [0, 1.6, 0]) }),
-  single('service-rental', { ...SHORT, ...SERVICE, ground: ORANGE }, { product: 'fc15', rig: REST, joints: { luff: [[0, 13], [0.5, 37], [1, 13]], rope: [[0, 1.2], [0.5, 3], [1, 1.2]], sway: [[0, 1.5]] }, view: from(42, 10, 0.4, 0.86, 0.113) }),
+  single('service-rental', { ...SHORT, ...SERVICE, ground: ORANGE }, { product: 'crane', model: 'fc15', rig: REST, joints: { luff: [[0, 13], [0.5, 37], [1, 13]], rope: [[0, 1.2], [0.5, 3], [1, 1.2]], sway: [[0, 1.5]] }, view: from(42, 10, 0.4, 0.86, 0.113) }),
 ];
 const SCENES: readonly StudioJob[] = STORY.map(({ id, stage: s }) => {
   const at = 0.45;
@@ -172,10 +176,9 @@ const SCENES: readonly StudioJob[] = STORY.map(({ id, stage: s }) => {
 });
 const PREVIEW = { width: 1200, height: 630, rig: [0.8, 0.8], camera: [0.6, 0.6], area: [0.06, 0.94, 0.08, 0.92], type: 'jpg' } as const;
 const slug = (path: string) => path.split('/').filter(Boolean).join('-');
-const PREVIEWS: readonly StudioJob[] = [
-  ...FORMA_ORDER.map((id): StudioJob => ({ ...PREVIEW, name: `og-${slug(pathOf({ page: 'product', id }))}`, product: id })),
-  ...ALL_TRACTORS.map((m): StudioJob => ({ ...PREVIEW, name: `og-${slug(pathOf({ page: 'product', id: productOfModel(m.id), model: m.id }))}`, product: productOfModel(m.id), model: m.id })),
-];
+const PREVIEWS: readonly StudioJob[] = [...ALL_FORMA.map(formaRoute), ...ALL_TRACTORS.map((m) => tractorRoute(m.id))]
+  .filter((r): r is Extract<Route, { page: 'product' }> => r.page === 'product')
+  .map((r) => ({ ...PREVIEW, name: `og-${slug(pathOf(r))}`, product: r.id, model: r.model }));
 
 /**
  * Opening shot of Chapter 1 for the stage of phones and portrait tablets (StagePicture.tsx): the
@@ -185,6 +188,10 @@ const PREVIEWS: readonly StudioJob[] = [
  */
 const STAGE = { width: 1280, height: 900, rig: REST, camera: [0, 0], area: [0.035, 0.965, 0.04, 0.96], beyond: 4 / 3, page: 'machine', type: 'webp' } as const;
 const STAGES: readonly StudioJob[] = PREVIEWS.map(({ name, product, model }): StudioJob => ({ ...STAGE, name: name.replace('og-', 'stage-'), product, model }));
+
+/** Small cut-outs, shown on a light ground. */
+const THUMB = { width: 264, height: 176, rig: REST, camera: [0, 0], area: [0.03, 0.97, 0.05, 0.95], page: 'machine', cut: true, type: 'webp' } as const;
+const THUMBS: readonly StudioJob[] = PREVIEWS.map(({ name, product, model }): StudioJob => ({ ...THUMB, name: name.replace('og-', 'thumb-'), product, model }));
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -235,7 +242,7 @@ export default function ClipRecorder() {
     const prepare = async (subject: Subject, size: File, engine = false) => {
       const s = useExperienceStore.getState();
       s.stageMachine(subject.product, subject.model, subject.fitted);
-      if (subject.drive && subject.model) s.setTractor(subject.model, subject.drive);
+      if (subject.drive && subject.model) s.setTractor(subject.model as TractorModelId, subject.drive);
       if (engine) s.buildEngine();
       stage.fixedRatio = 2; // drawn twice as large, then scaled down
       get().setSize(size.width, size.height);
@@ -290,7 +297,7 @@ export default function ClipRecorder() {
     };
 
     const studio = async (job: StudioJob, frames: number): Promise<Draw> => {
-      setStudio(true);
+      setStudio(!job.cut);
       lightFrom(1);
       stage.view = null;
       stage.aids = job.name.startsWith('story-');
@@ -304,6 +311,7 @@ export default function ClipRecorder() {
       await settle(at, frames);
       return (i) => {
         at(i);
+        if (job.cut) ctx.clearRect(0, 0, job.width, job.height);
         shoot(job);
       };
     };
@@ -418,7 +426,7 @@ export default function ClipRecorder() {
       get().setFrameloop('never');
       time = get().clock.elapsedTime;
       // For scripts that try out a camera before it is written down here.
-      const jobs: readonly Job[] = [...GROUPS, ...SMALL_GROUPS, ...CUTOUTS, ...SCENES, ...PREVIEWS, ...STAGES];
+      const jobs: readonly Job[] = [...GROUPS, ...SMALL_GROUPS, ...CUTOUTS, ...SCENES, ...PREVIEWS, ...STAGES, ...THUMBS];
       Object.assign(window, { __record: record, __jobs: jobs });
       const wanted = new RegExp(decodeURIComponent(location.hash).split(':')[1] ?? '');
       for (const job of jobs.filter((j) => wanted.test(j.name))) {

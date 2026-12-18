@@ -69,6 +69,7 @@ function fitSubject(points: readonly (readonly [number, number, number])[], area
 const camUp = new Vector3(0, 1, 0);
 const fitted: Fit = { scale: 1, x: 0, y: 0, shape: 1 };
 const SIDES = ['x0', 'x1', 'y0', 'y1'] as const;
+const GEAR = ['jib', 'tool', 'lattice', 'latticeDeg'] as const;
 
 /**
  * Scroll-driven camera.
@@ -90,18 +91,19 @@ export function CameraRig() {
   const size = useThree((s) => s.size);
   const product = useExperienceStore((s) => s.activeProduct);
   const variantId = useExperienceStore((s) => s.boomVariantId);
+  const crane = useExperienceStore((s) => s.crane);
   const tractor = useExperienceStore((s) => s.tractor);
   const drive = useExperienceStore((s) => s.drive);
   const whole = useExperienceStore((s) => s.page === 'home');
   const reducedMotion = useExperienceStore((s) => s.reducedMotion);
   const aspectBucket = Math.round((size.width / Math.max(1, size.height)) * 10) / 10;
-  const shots = useMemo(() => buildCameraShots(product, { variantId, tractor, drive, whole }, aspectBucket), [product, variantId, tractor, drive, whole, aspectBucket]);
+  const shots = useMemo(() => buildCameraShots(product, { variantId, crane, tractor, drive, whole }, aspectBucket), [product, variantId, crane, tractor, drive, whole, aspectBucket]);
   const st = useRef({ cf: 0, px: 0, py: 0, init: false, offX: Number.NaN, offY: Number.NaN, w: 0, h: 0, key: '', checked: 0 });
   const area = useRef<Area>({ x0: 0, x1: 1, y0: 0, y1: 1 });
   const areaTarget = useRef<Area>({ x0: 0, x1: 1, y0: 0, y1: 1 });
   const introArea = useRef<Area>({ x0: 0, x1: 1, y0: 0, y1: 1 });
   const introTarget = useRef<Area>({ x0: 0, x1: 1, y0: 0, y1: 1 });
-  const gear = useRef<Gear>({ jib: 0, tool: 0 });
+  const gear = useRef<Gear>({ jib: 0, tool: 0, lattice: 0, latticeDeg: 0 });
 
   useFrame((state, dtRaw) => {
     const dt = frameDelta(dtRaw);
@@ -164,8 +166,7 @@ export function CameraRig() {
     const chapter = clamp(Math.floor(cf) + 1, 1, 5);
     const fittedGear = gearOf(useExperienceStore.getState().attachments);
     const kg = snap ? 1 : dampFactor(5, dt);
-    gear.current.jib += (fittedGear.jib - gear.current.jib) * kg;
-    gear.current.tool += (fittedGear.tool - gear.current.tool) * kg;
+    for (const part of GEAR) gear.current[part] += (fittedGear[part] - gear.current[part]) * kg;
     const pointsOf = (subject: Subject) => (typeof subject.points === 'function' ? subject.points(gear.current, cf) : subject.points);
 
     const key = `${W}x${H}:${chapter}:${cf < 0}:${product}:${reading}`;

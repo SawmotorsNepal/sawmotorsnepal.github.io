@@ -23,7 +23,9 @@ export function TractorSilhouette({ model, drive }: { model: TractorModel; drive
   const R = L.rear.r + (L.compact ? 0.05 : 0.07);
   const seat = L.rearX + 0.2 * q;
   const { weights } = model.look;
-  const carrier = model.drives[drive]?.frontWeight !== 'No';
+  const carrier = !/^No/.test(model.drives[drive]?.frontWeight ?? 'No');
+  /** Front end of the two light NG tractors. */
+  const plain = L.light?.front;
   const low = L.floorY - 0.02;
   const arc = (r: number, from: number, to: number, n: number): [number, number][] =>
     Array.from({ length: n + 1 }, (_, i) => {
@@ -41,7 +43,11 @@ export function TractorSilhouette({ model, drive }: { model: TractorModel; drive
       <path d={path([[L.rearX - 0.3 * q, 0.5 * q], [L.rearX - 0.28 * q, 0.95 * q], [h.dash, 0.95 * q], [h.nose - 0.1 * q, 1.0 * q], [h.nose, 0.62 * q], [h.nose - 0.3 * q, 0.45 * q], [h.dash, 0.44 * q]])} />
       <path d={path([[L.link.x, L.link.y + 0.04], [L.rearEnd, L.link.y + 0.22 * q], [L.rearEnd, L.link.y + 0.15 * q], [L.link.x, L.link.y - 0.05]])} />
       {/* hanging weights where they are standard, otherwise the bare carrier or the tow hook */}
-      {weights.standard && carrier ? (
+      {plain === 'bumper' ? (
+        <path d={path([[h.nose - 0.4, 0.74], [h.nose, 0.76], [L.frontEnd - 0.1, 0.9], [L.frontEnd, 0.91], [L.frontEnd, 0.75], [h.nose - 0.02, 0.59], [h.nose - 0.4, 0.62]])} />
+      ) : plain === 'plate' ? (
+        <rect x={x(h.nose - 0.28)} y={y(0.735)} width={30} height={14} rx="3" />
+      ) : weights.standard && carrier ? (
         <rect x={x(h.nose)} y={y(0.75 * q)} width={(L.frontEnd - h.nose) * 100} height={0.3 * q * 100} rx="4" />
       ) : (
         <rect x={x(h.nose - 0.02)} y={y(0.68 * q)} width={(carrier ? 0.2 : 0.16) * q * 100} height={(carrier ? 0.13 : 0.08) * q * 100} rx="3" />

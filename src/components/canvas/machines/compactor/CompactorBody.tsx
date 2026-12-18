@@ -5,6 +5,7 @@ import { CabShell, Levers, Mirror, OperatorSeat, SteeringColumn, Tube, WorkLamp 
 import { Bolts, GrabLoop, JointPin } from '../../parts/Details';
 import { Strut } from '../../parts/Strut';
 import { AIR_CLEANER, STACK, STACK_HEIGHT, type Layout } from './compactorLayout';
+import { piece } from '../../explorer/piece';
 
 const zs = [1, -1] as const;
 type Vec = [number, number, number];
@@ -37,10 +38,12 @@ export function RearModule({ L, closedCab }: { L: Layout; closedCab: boolean }) 
       <mesh geometry={plate([[-0.88, 1.31, 0.05], [0.42, 1.31, 0.06], [0.62, 1.46, 0.06], [0.665, 1.72, 0.02], [0.63, 1.725, 0.02], [0.575, 1.5, 0.06], [0.4, 1.45, 0.04], [-0.66, 1.45, 0.03], [-0.7, 1.5, 0.04], [-0.7, 2.25, 0.03], [-0.88, 2.25, 0.03]], 1.42, { bevel: 0.02 })} material={mats.paint} />
       <mesh geometry={geo.box(1.02, 0.014, 1.3, 0.004)} material={mats.checker} position={[-0.13, 1.456, 0]} />
       <mesh geometry={geo.box(0.5, 0.3, 0.62, 0.03)} material={mats.paint} position={[-0.44, 1.6, 0]} />
-      <OperatorSeat position={[-0.4, 1.74, 0]} height={0.22} />
-      <Console />
-      <Levers at={[[-0.2, 1.75, 0.36], [-0.28, 1.75, 0.36]]} height={0.24} />
-      <mesh geometry={geo.box(0.34, 0.3, 0.12, 0.03)} material={mats.graphite} position={[-0.26, 1.62, 0.36]} />
+      <group userData={piece('cabin:station')}>
+        <OperatorSeat position={[-0.4, 1.74, 0]} height={0.22} />
+        <Console />
+        <Levers at={[[-0.2, 1.75, 0.36], [-0.28, 1.75, 0.36]]} height={0.24} />
+        <mesh geometry={geo.box(0.34, 0.3, 0.12, 0.03)} material={mats.graphite} position={[-0.26, 1.62, 0.36]} />
+      </group>
       {zs.map((s) => (
         <group key={`st${s}`}>
           {[0.72, 1.04].map((y) => (
@@ -100,20 +103,20 @@ export function RearModule({ L, closedCab }: { L: Layout; closedCab: boolean }) 
       <mesh geometry={geo.torus(0.055, 0.018)} material={mats.graphite} position={[L.rear + 0.045, 0.86, 0]} rotation={[Math.PI / 2, 0, 0]} />
 
       {/* air cleaner and exhaust behind the column */}
-      <group position={AIR_CLEANER as Vec}>
+      <group position={AIR_CLEANER as Vec} userData={piece('cooling:air-cleaner')}>
         <mesh geometry={geo.cylY0(0.06, 0.08, 24)} material={mats.graphite} />
         <mesh geometry={geo.cyl(0.14, 0.11, 0.04, 36)} material={mats.trim} position={[0, 0.09, 0]} />
         <mesh geometry={geo.cyl(0.14, 0.14, 0.075, 36)} material={mats.steel} position={[0, 0.145, 0]} />
         <mesh geometry={geo.cyl(0.08, 0.15, 0.045, 36)} material={mats.graphite} position={[0, 0.205, 0]} />
         <mesh geometry={geo.sphere(0.022, 12)} material={mats.trim} position={[0, 0.235, 0]} />
       </group>
-      <group position={STACK as Vec}>
+      <group position={STACK as Vec} userData={piece('cooling:exhaust')}>
         <mesh geometry={geo.cylY0(0.05, STACK_HEIGHT, 24)} material={mats.blackGloss} />
         <mesh geometry={geo.torus(0.09, 0.05, Math.PI * 0.42)} material={mats.blackGloss} position={[-0.09, STACK_HEIGHT, 0]} />
         <mesh geometry={geo.cylZ(0.041, 0.004, 24)} material={mats.trim} position={[-0.067, STACK_HEIGHT + 0.0905, 0]} rotation={[-1.3, Math.PI / 2, 0]} />
       </group>
 
-      {closedCab ? <ClosedCab L={L} /> : <Canopy L={L} />}
+      <group userData={piece('cabin:roof')}>{closedCab ? <ClosedCab L={L} /> : <Canopy L={L} />}</group>
     </group>
   );
 }

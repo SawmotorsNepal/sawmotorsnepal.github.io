@@ -1,10 +1,11 @@
 import { StrictMode } from 'react';
 import { renderToString } from 'react-dom/server';
 import App from './App';
+import PartsApp from './components/parts/PartsApp';
 import { stagePicture } from './components/ui/StagePicture';
 import { COMPANY } from './data/company';
 import { ALL_ROUTES, metaOf, pathOf, type Route } from './data/routes';
-import { MACHINES } from './data/machines';
+import { MACHINES, type MachineKind } from './data/machines';
 import { READING_QUERY } from './lib/layout';
 import { stateFor, useExperienceStore } from './store/useExperienceStore';
 
@@ -16,15 +17,18 @@ export interface Page {
   /** Preview picture for shared links, under public/og. */
   picture: string;
   /** Kind of the machine on stage, whose 3D code the page should fetch early. */
-  machine: 'crane' | 'backhoe' | 'compactor' | 'tractor';
+  machine: MachineKind;
   /** Picture that fills the stage of phones until the live machine is ready, and the screens that show it. */
   stage?: { href: string; media: string };
+  /** A spare parts page: its own app (components/parts/PartsApp.tsx). */
+  parts: boolean;
   html: string;
 }
 
 const slug = (path: string) => path.split('/').filter(Boolean).join('-');
 const pictureOf = (r: Route) => {
   if (r.page === 'product') return `/og/${slug(pathOf(r))}.jpg`;
+  if (r.page === 'parts') return r.id ? `/og/${slug(pathOf({ page: 'product', id: r.id, model: r.model }))}.jpg` : '/og/home.jpg';
   if (r.page === 'home') return '/og/home.jpg';
   return r.brand === 'ace' ? '/og/ace-ace-9000.jpg' : '/og/forma-fc-21.jpg';
 };
@@ -63,11 +67,8 @@ export const pages = (): Page[] =>
       ...metaOf(r),
       picture: pictureOf(r),
       machine: MACHINES[useExperienceStore.getState().activeProduct].kind,
-      stage: r.page === 'home' ? undefined : stageOf(),
-      html: renderToString(
-        <StrictMode>
-          <App />
-        </StrictMode>,
-      ),
+      stage: r.page === 'home' || r.page === 'parts' ? undefined : stageOf(),
+      parts: r.page === 'parts',
+      html: renderToString(<StrictMode>{r.page === 'parts' ? <PartsApp route={r} /> : <App />}</StrictMode>),
     };
   });

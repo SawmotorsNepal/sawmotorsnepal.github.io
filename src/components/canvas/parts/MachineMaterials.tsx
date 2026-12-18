@@ -20,7 +20,7 @@ import {
   type EngineLine,
 } from '../../../shaders/uniforms';
 import { LOGO } from '../../../brand/logo';
-import type { FormaId } from '../../../data/machines';
+import type { CraneModelId, FormaId } from '../../../data/machines';
 import { checkerPlateBump, hazardStripeTexture } from './textures';
 
 /**
@@ -83,12 +83,18 @@ interface Livery {
   rim: { color: string; metalness: number; roughness: number };
 }
 
-export type LiveryId = FormaId | 'aceBlue' | 'aceOrange';
+export type LiveryId = CraneModelId | Exclude<FormaId, 'crane'> | 'aceBlue' | 'aceOrange';
 
 /** Body colours sampled from the leaflet photos. One machine is on stage at a time. */
 export const LIVERIES: Readonly<Record<LiveryId, Livery>> = {
   fc15: { paint: '#f1f2e0', rim: { color: '#f1f2e0', metalness: 0.02, roughness: 0.3 } },
+  fe150: { paint: '#f2f2ea', rim: { color: '#e3e5e4', metalness: 0.25, roughness: 0.34 } },
   fc21: { paint: '#f4f2e8', rim: { color: '#f4f2e8', metalness: 0.02, roughness: 0.3 } },
+  fe210: { paint: '#f2f3ec', rim: { color: '#c9cccd', metalness: 0.5, roughness: 0.36 } },
+  fex360: { paint: '#f1f0e8', rim: { color: '#c6c9ca', metalness: 0.5, roughness: 0.36 } },
+  fe250: { paint: '#f3f1e7', rim: { color: '#f3f1e7', metalness: 0.02, roughness: 0.3 } },
+  fe300: { paint: '#f5f4ee', rim: { color: '#eeeeea', metalness: 0.05, roughness: 0.32 } },
+  fetc: { paint: '#f2f1ea', rim: { color: '#c4c7c8', metalness: 0.5, roughness: 0.36 } },
   fbl: { paint: '#ebe3ce', rim: { color: '#b4b7b8', metalness: 0.55, roughness: 0.36 } },
   fsd: { paint: '#f5f5f3', rim: { color: '#f5f5f3', metalness: 0.02, roughness: 0.3 } },
   aceBlue: { paint: '#1c78cf', rim: { color: '#c3c6c7', metalness: 0.5, roughness: 0.38 } },

@@ -1,18 +1,20 @@
 import type { BufferGeometry, Material } from 'three';
 import { arcPoints, cached, geo, hoseGeometry, lathe, plate, sheet, smoothLine, surface, type Corner, type V3 } from '../../parts/geometry';
-import { crownPoint, hoodLines, hoodShell, nosePoint, sideDistance } from './hood';
+import { crownPoint, hoodLines, hoodShape, hoodShell, nosePoint, sideDistance } from './hood';
 import { useMats } from '../../parts/MachineMaterials';
-import { CanvasDecal, drawAceLogo, drawBadge, drawHeadLamp, drawHood100, drawHoodSide, drawSmv, drawVeer } from '../../parts/CanvasDecals';
+import { CanvasDecal, drawAceLogo, drawBadge, drawEmblem, drawHeadLamp, drawHood100, drawHood305, drawHood854, drawHoodSide, drawSmv, drawVeer } from '../../parts/CanvasDecals';
 import { Beacon, CabShell, Dashboard, Levers, Mirror, OperatorSeat, SteeringColumn, Tube, WorkLamp } from '../../parts/Cabin';
 import { Bolts } from '../../parts/Details';
 import { Strut } from '../../parts/Strut';
 import type { Layout } from './tractorLayout';
+import { piece } from '../../explorer/piece';
 
 const zs = [1, -1] as const;
 type Vec = [number, number, number];
 
 /** Silencer on the stack, also the glass can of the engine scenes. */
 export const silencerOf = (L: Layout): readonly [number, number] => {
+  if (L.light) return L.light.silencer;
   const from = L.hood.topY - 0.14 * L.q;
   return L.model.look.station === 'cabin' ? [from, from + 0.34] : [from, from + (L.large ? 0.56 : 0.42) * L.q];
 };
@@ -24,128 +26,180 @@ export const DOWN_PIPE = (L: Layout): V3 => [L.hood.dash + 0.02, 0.27, -0.205];
 export function TractorBody({ L, weights, ropsBar, beacon }: { L: Layout; weights: boolean; ropsBar: boolean; beacon: boolean }) {
   return (
     <group>
-      {L.compact ? <CompactHood L={L} /> : <Hood L={L} />}
-      <Driveline L={L} />
-      <FrontFrame L={L} weights={weights} />
-      <Exhaust L={L} />
-      <Fenders L={L} />
-      <Station L={L} />
-      {L.model.look.station === 'canopy' && <Canopy L={L} />}
-      {L.model.look.station === 'cabin' && <Cabin L={L} beacon={beacon} />}
-      {ropsBar && <RopsBar L={L} />}
-    </group>
-  );
-}
-
-/** Outline seen from above, for parts that wrap around the nose: round at the front, square behind. */
-const wrapped = (back: number, front: number, half: number, round: number): Corner[] => [
-  [back, -half, 0.004],
-  [front, -half, round],
-  [front, half, round],
-  [back, half, 0.004],
-];
-/** Turns such an outline (x, z) into the horizontal plane; its depth becomes height. */
-const FLAT: Vec = [-Math.PI / 2, 0, 0];
-
-/** Strip laid over the crown of the hood from side to side, between two stations. */
-const crownBand = (L: Layout, from: number, to: number, proud: number, steps = 8) => {
-  const { hood: H, q } = L;
-  return cached(`crown-band:${L.compact}:${H.nose.toFixed(4)}:${H.dash.toFixed(4)}:${H.half}:${q}:${from}:${to}:${proud}`, () =>
-    surface(steps, 28, (i, j) => crownPoint(L, from + (to - from) * (from === 0 ? (i / steps) ** 2.2 : i / steps), (j / 28) * Math.PI, proud)),
-  );
-};
-
-/** Blue one-piece hood with its ribbed grille, the pearl lamp frame and the side graphics. */
-function Hood({ L }: { L: Layout }) {
-  const mats = useMats();
-  const { hood: H, q } = L;
-  const length = H.nose - H.dash;
-  /** 0 = nose, 1 = dashboard. */
-  const U = (u: number) => H.nose - u * length;
-  const shell = hoodShell(L);
-  const side = { w: length * 0.985, h: H.cowlY - H.chinY };
-  const cabin = L.model.look.station === 'cabin';
-  const name = L.model.id === 'di6565' ? 'DI-6565' : L.model.short;
-  return (
-    <group>
-      <mesh geometry={shell.paint} material={mats.paint} />
-      <mesh geometry={shell.lining} material={mats.trim} />
-      <Face L={L} />
-      {zs.map((s) => (
-        <group key={`sd${s}`}>
-          {/* On the right side (+z) the nose points to the right of the picture. */}
-          <group position={[(H.nose + U(0.985)) / 2, (H.cowlY + H.chinY) / 2, s * (H.half + 0.0015)]} rotation={[0, s > 0 ? 0 : Math.PI, 0]}>
-            <CanvasDecal
-              id={`hood-${name}-${L.large && L.four ? '4' : '2'}-${s}`}
-              width={side.w}
-              height={side.h}
-              px={2048}
-              draw={cabin ? drawHood100(s > 0) : drawHoodSide(name, L.large, L.four, s > 0)}
-            />
-          </group>
-          {/* rubber strap between hood and cowl */}
-          <mesh geometry={geo.box(0.024, 0.3 * q, 0.009, 0.003)} material={mats.trim} position={[U(0.79), 1.219 * q, s * (H.half + 0.002)]} />
+      <group userData={piece('body:hood')}>{L.compact ? <CompactHood L={L} /> : <Hood L={L} />}</group>
+        <Driveline L={L} />
+        <group userData={piece(`${L.four ? 'front-axle-4wd' : 'front-axle'}:frame`)}>
+          <FrontFrame L={L} weights={weights} />
+      </group>
+        <group userData={piece('cooling:exhaust')}>
+          <Exhaust L={L} />
+      </group>
+        <group userData={piece('body:fenders')}>
+          <Fenders L={L} />
+      </group>
+        <Station L={L} />
+        {L.light && (
+          <group userData={piece('body:extras')}>
+            <LightParts L={L} />
         </group>
-      ))}
-      <mesh geometry={crownBand(L, 0.79 - 0.012 / length, 0.79 + 0.012 / length, 0.004)} material={mats.trim} />
-      {/* rubber edge of the cowl in front of the operator */}
-      <mesh geometry={crownBand(L, 0.968, hoodLines(L).end + 0.002, 0.005)} material={mats.trim} />
-      {/* filler cap on the cowl */}
-      <mesh geometry={geo.cylY0(0.034, 0.034, 24)} material={mats.trim} position={[U(0.885), H.cowlY - 0.018, 0]} />
-      <mesh geometry={geo.cyl(0.046, 0.052, 0.02, 28)} material={mats.graphite} position={[U(0.885), H.cowlY + 0.022, 0]} />
-      <mesh geometry={geo.box(0.07, 0.012, 0.014, 0.004)} material={mats.trim} position={[U(0.885), H.cowlY + 0.036, 0]} />
-    </group>
-  );
-}
+        )}
+        {L.model.look.station === 'canopy' && (
+          <group userData={piece('body:canopy')}>
+            <Canopy L={L} />
+        </group>
+        )}
+        {L.model.look.station === 'cabin' && (
+          <group userData={piece('body:cabin')}>
+            <Cabin L={L} beacon={beacon} />
+        </group>
+        )}
+        {ropsBar && (
+          <group userData={piece('body:rops')}>
+            <RopsBar L={L} />
+        </group>
+        )}
+      </group>
+    );
+  }
 
-/** Nose of the hood: pearl frame with two head lamps, black grille in four panels, opening in the chin. */
-function Face({ L }: { L: Layout }) {
-  const mats = useMats();
-  const { hood: H, q } = L;
-  const front = H.nose + 0.02 * q;
-  const round = 0.052 * q;
-  const half = H.half + 0.008;
-  const lamps = { y0: H.noseY - 0.178 * q, y1: H.noseY - 0.008 * q };
-  const grille = { y0: H.chinY + 0.092 * q, y1: lamps.y0 - 0.004 * q };
-  const panels = 4;
-  const pitch = (grille.y1 - grille.y0) / panels;
-  const lampW = H.half * 0.66;
-  const lampH = (lamps.y1 - lamps.y0) * 0.74;
-  return (
-    <group>
-      <mesh geometry={plate(wrapped(H.nose - 0.178 * q, front, half + 0.002, round), lamps.y1 - lamps.y0, { bevel: 0.016 * q, curve: 8 })} material={mats.pearl} position={[0, (lamps.y0 + lamps.y1) / 2, 0]} rotation={FLAT} />
-      {zs.map((s) => (
-        <group key={s} position={[front, (lamps.y0 + lamps.y1) / 2, s * H.half * 0.47]}>
-          <mesh geometry={geo.box(0.006, lampH, lampW, 0.003)} material={mats.graphite} />
-          <group position={[0.0045, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
-            <CanvasDecal id="head-lamp" width={lampW} height={lampH} px={256} draw={drawHeadLamp} />
+  /** Outline seen from above, for parts that wrap around the nose: round at the front, square behind. */
+  const wrapped = (back: number, front: number, half: number, round: number): Corner[] => [
+    [back, -half, 0.004],
+    [front, -half, round],
+    [front, half, round],
+    [back, half, 0.004],
+  ];
+  /** Turns such an outline (x, z) into the horizontal plane; its depth becomes height. */
+  const FLAT: Vec = [-Math.PI / 2, 0, 0];
+
+  /** Strip laid over the crown of the hood from side to side, between two stations. */
+  const crownBand = (L: Layout, from: number, to: number, proud: number, steps = 8) => {
+    const { hood: H, q } = L;
+    return cached(`crown-band:${hoodShape(L)}:${H.nose.toFixed(4)}:${H.dash.toFixed(4)}:${H.half}:${q}:${from}:${to}:${proud}`, () =>
+      surface(steps, 28, (i, j) => crownPoint(L, from + (to - from) * (from === 0 ? (i / steps) ** 2.2 : i / steps), (j / 28) * Math.PI, proud)),
+    );
+  };
+
+  /** Blue one-piece hood with its ribbed grille, the pearl lamp frame and the side graphics. */
+  function Hood({ L }: { L: Layout }) {
+    const mats = useMats();
+    const { hood: H, q } = L;
+    const length = H.nose - H.dash;
+    /** 0 = nose, 1 = dashboard. */
+    const U = (u: number) => H.nose - u * length;
+    const shell = hoodShell(L);
+    /** The graphics cover the same part of every hood. */
+    const side = { w: length * 0.985, top: 1.52 * q, low: 0.8 * q };
+    const cabin = L.model.look.station === 'cabin';
+    const name = L.model.id === 'di6565' ? 'DI-6565' : L.model.short;
+    const strap = L.light?.strap ?? 0.79;
+    const cap = L.light?.cap ?? 0.885;
+    const lines = hoodLines(L);
+    /** The cap stands on the crown. */
+    const capY = L.light ? lines.top(cap) * q + 0.01 : H.cowlY;
+    /** Upper and lower end of the strap on the side. */
+    const [over, under] = L.light ? [lines.fold(strap), lines.bottom(strap)] : [1.369, 1.069];
+    const graphics = cabin ? drawHood100 : L.model.id === 'di305' ? drawHood305 : L.model.id === 'di854' ? drawHood854 : (right: boolean) => drawHoodSide(name, L.large, L.four, right);
+    return (
+      <group>
+        <mesh geometry={shell.paint} material={mats.paint} />
+        <mesh geometry={shell.lining} material={mats.trim} />
+        <Face L={L} />
+        {zs.map((s) => (
+          <group key={`sd${s}`}>
+            {/* On the right side (+z) the nose points to the right of the picture. */}
+            <group position={[(H.nose + U(0.985)) / 2, (side.top + side.low) / 2, s * (H.half + 0.0015)]} rotation={[0, s > 0 ? 0 : Math.PI, 0]}>
+              <CanvasDecal
+                id={`hood-${name}-${L.large && L.four ? '4' : '2'}-${s}`}
+                width={side.w}
+                height={side.top - side.low}
+                px={2048}
+                draw={graphics(s > 0)}
+              />
+            </group>
+            {/* rubber strap between hood and cowl */}
+            <mesh geometry={geo.box(0.024, (over - under) * q, 0.009, 0.003)} material={mats.trim} position={[U(strap), ((over + under) / 2) * q, s * (H.half + 0.002)]} />
           </group>
-          <mesh geometry={geo.cylZ(0.013 * q, 0.006, 20)} material={mats.lamp} position={[0.004, -0.002, 0]} rotation={[0, Math.PI / 2, 0]} />
-        </group>
-      ))}
-      <mesh geometry={plate(wrapped(H.nose - 0.211 * q, front - 0.014 * q, half - 0.0055, round), grille.y1 - grille.y0, { bevel: 0, curve: 8 })} material={mats.trim} position={[0, (grille.y0 + grille.y1) / 2, 0]} rotation={FLAT} />
-      {Array.from({ length: panels }, (_, i) => {
-        const y = grille.y0 + (i + 0.5) * pitch;
-        // The middle panels stand a little further out.
-        const out = i === 1 || i === 2 ? 0.006 * q : 0.002 * q;
-        return (
-          <group key={i} position={[0, y, 0]}>
-            <mesh geometry={plate(wrapped(H.nose - 0.212 * q, front - 0.004 + out, half - 0.004, round), pitch - 0.007 * q, { bevel: 0.008 * q, curve: 8 })} material={mats.trim} rotation={FLAT} />
-            {Array.from({ length: 5 }, (_, k) => (
-              <mesh key={k} geometry={plate(wrapped(H.nose - 0.21 * q, front - 0.0018 + out, half - 0.0018, round), 0.0042 * q, { bevel: 0, curve: 8 })} material={mats.trim} position={[0, (k - 2) * 0.0088 * q, 0]} rotation={FLAT} />
-            ))}
+        ))}
+        <mesh geometry={crownBand(L, strap - 0.012 / length, strap + 0.012 / length, 0.004)} material={mats.trim} />
+        {/* rubber edge of the cowl in front of the operator */}
+        <mesh geometry={crownBand(L, 0.968, hoodLines(L).end + 0.002, 0.005)} material={mats.trim} />
+        {/* filler cap on the cowl */}
+        <mesh geometry={geo.cylY0(0.034, 0.034, 24)} material={mats.trim} position={[U(cap), capY - 0.018, 0]} />
+        <mesh geometry={geo.cyl(0.046, 0.052, 0.02, 28)} material={mats.graphite} position={[U(cap), capY + 0.022, 0]} />
+        <mesh geometry={geo.box(0.07, 0.012, 0.014, 0.004)} material={mats.trim} position={[U(cap), capY + 0.036, 0]} />
+      </group>
+    );
+  }
+
+  /** Nose of the hood: pearl frame with two head lamps, black grille in four panels, opening in the chin. */
+  function Face({ L }: { L: Layout }) {
+    const mats = useMats();
+    const { hood: H, q } = L;
+    const front = H.nose + 0.02 * q;
+    const round = 0.052 * q;
+    const half = H.half + 0.008;
+    const own = L.light?.face;
+    const lamps = own ? { y0: own.low, y1: own.high } : { y0: H.noseY - 0.178 * q, y1: H.noseY - 0.008 * q };
+    const grille = { y0: own ? own.grille.low : H.chinY + 0.092 * q, y1: lamps.y0 - 0.004 * q };
+    const depth = own?.side ?? 0.178 * q;
+    const deep = own?.grille.side ?? 0.211 * q;
+    /** Horizontal seams of the grille. The badge sits on the third panel from below. */
+    const seams = own ? [grille.y0, ...own.grille.cuts, grille.y1] : [0, 1, 2, 3, 4].map((i) => grille.y0 + (i * (grille.y1 - grille.y0)) / 4);
+    const lampW = own?.lamp.width ?? H.half * 0.66;
+    const lampH = own?.lamp.height ?? (lamps.y1 - lamps.y0) * 0.74;
+    /** The lamps of the DI 305 NG stand out of their frame like boxes. */
+    const proud = own?.lamp.proud ? 0.022 : 0;
+    const mid = (lamps.y0 + lamps.y1) / 2;
+    const lampY = own?.lamp.y ?? mid;
+    return (
+      <group>
+        <mesh geometry={plate(wrapped(H.nose - depth, front, half + 0.002, round), lamps.y1 - lamps.y0, { bevel: 0.016 * q, curve: 8 })} material={mats[own?.frame ?? 'pearl']} position={[0, mid, 0]} rotation={FLAT} />
+        {own?.emblem && (
+          <group position={[front + 0.001, mid, 0]}>
+            <mesh geometry={geo.box(0.008, 0.112, 0.118, 0.006)} material={mats.graphite} />
+            <mesh geometry={geo.cylZ(0.046, 0.014, 40)} material={mats.chrome} position={[0.004, 0, 0]} rotation={[0, Math.PI / 2, 0]} />
+            <group position={[0.0122, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+              <CanvasDecal id="ng-emblem" width={0.086} height={0.086} px={256} draw={drawEmblem} />
+            </group>
           </group>
-        );
-      })}
-      <group position={[front + 0.009 * q, grille.y0 + pitch * 2.5, 0]} rotation={[0, Math.PI / 2, 0]}>
-        <mesh geometry={geo.box(0.205 * q, 0.098 * q, 0.006, 0.003)} material={mats.trim} />
-        <group position={[0, 0, 0.0042]}>
-          <CanvasDecal id={`badge-${L.model.look.station === 'cabin' ? 'orange' : 'silver'}`} width={0.2 * q} height={0.093 * q} px={512} draw={drawBadge(L.model.look.station === 'cabin' ? 'orange' : 'silver')} />
-        </group>
+        )}
+        {zs.map((s) => (
+          <group key={s} position={[front + proud, lampY, s * (own?.lamp.z ?? H.half * 0.47)]}>
+            {proud > 0 && <mesh geometry={geo.box(proud + 0.03, lampH + 0.012, lampW + 0.012, 0.008)} material={mats.pearl} position={[-(proud + 0.03) / 2 - 0.001, 0, 0]} />}
+            <mesh geometry={geo.box(0.006, lampH, lampW, 0.003)} material={mats.graphite} />
+            <group position={[0.0045, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+              <CanvasDecal id="head-lamp" width={lampW} height={lampH} px={256} draw={drawHeadLamp} />
+            </group>
+            <mesh geometry={geo.cylZ(0.013 * q, 0.006, 20)} material={mats.lamp} position={[0.004, -0.002, 0]} rotation={[0, Math.PI / 2, 0]} />
+          </group>
+        ))}
+        <mesh geometry={plate(wrapped(H.nose - deep, front - 0.014 * q, half - 0.0055, round), grille.y1 - grille.y0, { bevel: 0, curve: 8 })} material={mats.trim} position={[0, (grille.y0 + grille.y1) / 2, 0]} rotation={FLAT} />
+        {[0, 1, 2, 3].map((i) => {
+          const y = (seams[i] + seams[i + 1]) / 2;
+          const pitch = seams[i + 1] - seams[i];
+          /** Ribs at an even distance over the height of the panel. */
+          const ribs = own ? Math.max(1, Math.floor(pitch / (0.0088 * q)) - 2) : 5;
+          // The middle panels stand a little further out.
+          const out = i === 1 || i === 2 ? 0.006 * q : 0.002 * q;
+          return (
+            <group key={i} position={[0, y, 0]}>
+              <mesh geometry={plate(wrapped(H.nose - deep - 0.001 * q, front - 0.004 + out, half - 0.004, round), pitch - 0.007 * q, { bevel: 0.008 * q, curve: 8 })} material={mats.trim} rotation={FLAT} />
+              {Array.from({ length: ribs }, (_, k) => (
+                <mesh key={k} geometry={plate(wrapped(H.nose - deep + 0.001 * q, front - 0.0018 + out, half - 0.0018, round), 0.0042 * q, { bevel: 0, curve: 8 })} material={mats.trim} position={[0, (k - (ribs - 1) / 2) * 0.0088 * q, 0]} rotation={FLAT} />
+              ))}
+            </group>
+          );
+        })}
+        <group position={[front + 0.009 * q, (seams[2] + seams[3]) / 2, 0]} rotation={[0, Math.PI / 2, 0]}>
+          <mesh geometry={geo.box(0.205 * q, 0.098 * q, 0.006, 0.003)} material={mats.trim} />
+          <group position={[0, 0, 0.0042]}>
+            <CanvasDecal id={`badge-${L.model.look.station === 'cabin' ? 'orange' : 'silver'}`} width={0.2 * q} height={0.093 * q} px={512} draw={drawBadge(L.model.look.station === 'cabin' ? 'orange' : 'silver')} />
+          </group>
       </group>
       {/* opening in the chin, held by two bolts */}
-      <mesh geometry={plate([[-0.062 * q, -0.018 * q, 0.016 * q], [0.062 * q, -0.018 * q, 0.016 * q], [0.062 * q, 0.018 * q, 0.016 * q], [-0.062 * q, 0.018 * q, 0.016 * q]], 0.012, { bevel: 0.004 })} material={mats.trim} position={[H.nose + 0.001, H.chinY + 0.046 * q, 0]} rotation={[0, Math.PI / 2, 0]} />
-      <Bolts at={zs.map((s): V3 => [H.nose + 0.007, H.chinY + 0.046 * q, s * 0.042 * q])} axis="x" radius={0.006} />
+      {!own && <mesh geometry={plate([[-0.062 * q, -0.018 * q, 0.016 * q], [0.062 * q, -0.018 * q, 0.016 * q], [0.062 * q, 0.018 * q, 0.016 * q], [-0.062 * q, 0.018 * q, 0.016 * q]], 0.012, { bevel: 0.004 })} material={mats.trim} position={[H.nose + 0.001, H.chinY + 0.046 * q, 0]} rotation={[0, Math.PI / 2, 0]} />}
+      {!own && <Bolts at={zs.map((s): V3 => [H.nose + 0.007, H.chinY + 0.046 * q, s * 0.042 * q])} axis="x" radius={0.006} />}
     </group>
   );
 }
@@ -246,74 +300,90 @@ function Driveline({ L }: { L: Layout }) {
   const mats = useMats();
   const { q, hood: H, rearX } = L;
   const R = L.rear.r;
-  const long = (L.large ? 0.72 : 0.58) * q;
+  const long = (L.large ? 0.72 : L.model.engine.cylinders === 2 ? 0.44 : 0.58) * q;
   const ex = H.nose - 0.3 * q - long / 2;
   const back = ex - long / 2;
   const reach = L.rear.z - L.rear.widthM * 0.34;
   return (
     <group>
-      {/* cylinder block, sump, timing cover */}
-      <mesh geometry={geo.box(long, H.bellyY - 0.5 * q, 0.34 * q, 0.03)} material={mats.graphite} position={[ex, (H.bellyY + 0.5 * q) / 2 + 0.03, 0]} />
-      <mesh geometry={geo.box(long * 0.92, 0.15 * q, 0.26 * q, 0.04)} material={mats.blackGloss} position={[ex, 0.46 * q, 0]} />
-      <mesh geometry={geo.box(0.05, 0.4 * q, 0.36 * q, 0.02)} material={mats.graphite} position={[ex + long / 2 + 0.02, 0.76 * q, 0]} />
-      {/* left side: injection pump, filters, pipes */}
-      <mesh geometry={geo.box(0.24 * q, 0.12 * q, 0.1 * q, 0.025)} material={mats.steel} position={[ex + 0.06 * q, 0.84 * q, -0.22 * q]} />
-      {Array.from({ length: L.model.engine.cylinders }, (_, i) => {
-        const x = ex + 0.14 * q - i * 0.055 * q;
-        return <Tube key={i} points={[[x, 0.9 * q, -0.23 * q], [x - 0.02, 1.0 * q, -0.22 * q], [ex + long * (0.36 - (i * 0.72) / (L.model.engine.cylinders - 1)), 1.04 * q, -0.175 * q]]} radius={0.0045} />;
-      })}
-      {[0, 0.1].map((dx) => (
-        <group key={dx} position={[back + 0.07 * q + dx * q, 0.74 * q, -0.214 * q]}>
-          <mesh geometry={geo.cylY0(0.037 * q, 0.14 * q, 20)} material={mats.trim} />
-          <mesh geometry={geo.cylY0(0.03 * q, 0.05 * q, 20)} material={mats.reflector} position={[0, -0.05 * q, 0]} />
-          <mesh geometry={geo.cylY0(0.043 * q, 0.022 * q, 20)} material={mats.steel} position={[0, 0.14 * q, 0]} />
-        </group>
-      ))}
-      {/* right side: starter and alternator */}
-      <mesh geometry={geo.cylZ(0.052 * q, 0.22 * q, 24)} material={mats.graphite} position={[back + 0.03 * q, 0.66 * q, 0.2 * q]} rotation={[0, Math.PI / 2, 0]} />
-      <mesh geometry={geo.cylZ(0.055 * q, 0.12 * q, 24)} material={mats.graphite} position={[ex - long * 0.04, 0.83 * q, 0.205 * q]} rotation={[0, Math.PI / 2, 0]} />
-      <mesh geometry={geo.cylZ(0.036 * q, 0.02 * q, 24)} material={mats.blackGloss} position={[ex - long * 0.04 + 0.07 * q, 0.83 * q, 0.205 * q]} rotation={[0, Math.PI / 2, 0]} />
-      {zs.map((s) => (
-        <Bolts key={s} at={[0.2, 0.5, 0.8].flatMap((t): V3[] => [[back + long * t, 0.56 * q, s * 0.172 * q]])} radius={0.012} />
-      ))}
+      <group userData={piece('engine:block')}>
+        {/* cylinder block, sump, timing cover */}
+        <mesh geometry={geo.box(long, H.bellyY - 0.5 * q, 0.34 * q, 0.03)} material={mats.graphite} position={[ex, (H.bellyY + 0.5 * q) / 2 + 0.03, 0]} />
+        <mesh geometry={geo.box(long * 0.92, 0.15 * q, 0.26 * q, 0.04)} material={mats.blackGloss} position={[ex, 0.46 * q, 0]} />
+        <mesh geometry={geo.box(0.05, 0.4 * q, 0.36 * q, 0.02)} material={mats.graphite} position={[ex + long / 2 + 0.02, 0.76 * q, 0]} />
+        {/* left side: injection pump, filters, pipes */}
+        <mesh geometry={geo.box(0.24 * q, 0.12 * q, 0.1 * q, 0.025)} material={mats.steel} position={[ex + 0.06 * q, 0.84 * q, -0.22 * q]} />
+        {Array.from({ length: L.model.engine.cylinders }, (_, i) => {
+          const x = ex + 0.14 * q - i * 0.055 * q;
+          return <Tube key={i} points={[[x, 0.9 * q, -0.23 * q], [x - 0.02, 1.0 * q, -0.22 * q], [ex + long * (0.36 - (i * 0.72) / (L.model.engine.cylinders - 1)), 1.04 * q, -0.175 * q]]} radius={0.0045} />;
+        })}
+        {[0, 0.1].map((dx) => (
+          <group key={dx} position={[back + 0.07 * q + dx * q, 0.74 * q, -0.214 * q]}>
+            <mesh geometry={geo.cylY0(0.037 * q, 0.14 * q, 20)} material={mats.trim} />
+            <mesh geometry={geo.cylY0(0.03 * q, 0.05 * q, 20)} material={mats.reflector} position={[0, -0.05 * q, 0]} />
+            <mesh geometry={geo.cylY0(0.043 * q, 0.022 * q, 20)} material={mats.steel} position={[0, 0.14 * q, 0]} />
+          </group>
+        ))}
+      </group>
+      <group userData={piece('electrical:starter')}>
+        {/* right side: starter and alternator */}
+        <mesh geometry={geo.cylZ(0.052 * q, 0.22 * q, 24)} material={mats.graphite} position={[back + 0.03 * q, 0.66 * q, 0.2 * q]} rotation={[0, Math.PI / 2, 0]} />
+        <mesh geometry={geo.cylZ(0.055 * q, 0.12 * q, 24)} material={mats.graphite} position={[ex - long * 0.04, 0.83 * q, 0.205 * q]} rotation={[0, Math.PI / 2, 0]} />
+        <mesh geometry={geo.cylZ(0.036 * q, 0.02 * q, 24)} material={mats.blackGloss} position={[ex - long * 0.04 + 0.07 * q, 0.83 * q, 0.205 * q]} rotation={[0, Math.PI / 2, 0]} />
+      </group>
+      <group userData={piece('engine:block')}>
+        {zs.map((s) => (
+          <Bolts key={s} at={[0.2, 0.5, 0.8].flatMap((t): V3[] => [[back + long * t, 0.56 * q, s * 0.172 * q]])} radius={0.012} />
+        ))}
+      </group>
 
-      {/* clutch housing and gearbox */}
-      <mesh
-        geometry={plate([[back + 0.02, 0.45 * q, 0.03], [back + 0.02, 1.0 * q, 0.03], [back - 0.14 * q, 0.98 * q, 0.05], [H.dash - 0.06 * q, 0.86 * q, 0.06], [rearX + 0.4 * q, 0.84 * q], [rearX + 0.4 * q, 0.48 * q], [H.dash, 0.45 * q, 0.04]], 0.3 * q, { bevel: 0.03 })}
-        material={mats.graphite}
-      />
-      {zs.map((s) => (
-        <Bolts key={`gb${s}`} at={Array.from({ length: 6 }, (_, i): V3 => [back - 0.02, (0.5 + i * 0.092) * q, s * 0.156 * q])} radius={0.012} />
-      ))}
-      {zs.map((s) => (
-        <group key={`gs${s}`} position={[0, 0, s * 0.152 * q]}>
-          <mesh geometry={geo.box(0.26 * q, 0.2 * q, 0.02, 0.012)} material={mats.blackGloss} position={[(H.dash + rearX + 0.4 * q) / 2 + 0.06 * q, 0.66 * q, 0]} />
-          <Bolts at={[-1, 1].flatMap((i) => [-1, 1].map((j): V3 => [(H.dash + rearX + 0.4 * q) / 2 + 0.06 * q + i * 0.11 * q, 0.66 * q + j * 0.08 * q, s * 0.012]))} radius={0.01} />
-          {[0.1, 0.22, 0.34].map((d) => (
-            <mesh key={d} geometry={geo.box(0.018, 0.34 * q, 0.03, 0.006)} material={mats.graphite} position={[H.dash + d * q, 0.68 * q, 0]} />
-          ))}
-          <mesh geometry={geo.cylZ(0.085 * q, 0.03, 28)} material={mats.graphite} position={[H.dash + 0.2 * q, 0.64 * q, 0]} />
-        </group>
-      ))}
-      {/* rear axle housing with the lift cover on top, and the two axle trumpets */}
-      <mesh
-        geometry={plate([[rearX + 0.42 * q, 0.44 * q, 0.04], [rearX + 0.42 * q, 0.9 * q, 0.05], [rearX - 0.16 * q, 1.0 * q, 0.06], [rearX - 0.3 * q, 0.9 * q, 0.05], [rearX - 0.32 * q, 0.46 * q, 0.05], [rearX - 0.1 * q, 0.38 * q, 0.05]], 0.42 * q, { bevel: 0.03 })}
-        material={mats.graphite}
-      />
-      {zs.map((s) => (
-        <group key={`ax${s}`}>
-          <mesh geometry={geo.cylZ(0.15 * q, 0.16 * q, 32)} material={mats.graphite} position={[rearX, R, s * 0.27 * q]} />
-          <mesh geometry={geo.cylZ(0.1 * q, reach - 0.2 * q, 28)} material={mats.graphite} position={[rearX, R, s * (0.2 * q + (reach - 0.2 * q) / 2)]} />
-          <mesh geometry={geo.cylZ(0.155 * q, 0.07, 32)} material={mats.graphite} position={[rearX, R, s * reach]} />
-          {/* drawbar supports */}
-          <mesh geometry={geo.box(0.16 * q, 0.22 * q, 0.03, 0.01)} material={mats.blackGloss} position={[rearX - 0.28 * q, 0.42 * q, s * 0.12 * q]} />
-        </group>
-      ))}
-      {/* PTO stub with its guard */}
-      <mesh geometry={geo.cylZ(0.07 * q, 0.035 * q, 28)} material={mats.graphite} position={[L.pto.x + 0.035 * q, L.pto.y, 0]} rotation={[0, Math.PI / 2, 0]} />
-      <mesh geometry={geo.cylZ(0.019 * q, 0.1 * q, 12)} material={mats.steel} position={[L.pto.x - 0.015 * q, L.pto.y, 0]} rotation={[0, Math.PI / 2, 0]} />
-      <mesh geometry={sheet([[-0.1 * q, -0.07 * q], ...arcPoints(0, 0, 0.1 * q, 180, 0, 14), [0.1 * q, -0.07 * q]], -0.008, 0.13 * q)} material={mats.blackGloss} position={[L.pto.x - 0.005 * q, L.pto.y, 0]} rotation={[0, Math.PI / 2, 0]} />
-      <mesh geometry={plate([[L.link.topX - 0.02 * q, L.link.topY - 0.045 * q, 0.02], [L.link.topX - 0.035 * q, L.link.topY + 0.03 * q, 0.025], [L.link.topX + 0.03 * q, L.link.topY + 0.035 * q, 0.02], [rearX - 0.12 * q, 1.01 * q, 0.02], [rearX - 0.12 * q, 0.92 * q, 0.01], [rearX - 0.29 * q, 0.84 * q, 0.02]], 0.09 * q, { bevel: 0.008 })} material={mats.graphite} />
+      <group userData={piece('gearbox:housing')}>
+        {/* clutch housing and gearbox */}
+        <mesh
+          geometry={plate([[back + 0.02, 0.45 * q, 0.03], [back + 0.02, 1.0 * q, 0.03], [back - 0.14 * q, 0.98 * q, 0.05], [H.dash - 0.06 * q, 0.86 * q, 0.06], [rearX + 0.4 * q, 0.84 * q], [rearX + 0.4 * q, 0.48 * q], [H.dash, 0.45 * q, 0.04]], 0.3 * q, { bevel: 0.03 })}
+          material={mats.graphite}
+        />
+        {zs.map((s) => (
+          <Bolts key={`gb${s}`} at={Array.from({ length: 6 }, (_, i): V3 => [back - 0.02, (0.5 + i * 0.092) * q, s * 0.156 * q])} radius={0.012} />
+        ))}
+        {zs.map((s) => (
+          <group key={`gs${s}`} position={[0, 0, s * 0.152 * q]}>
+            <mesh geometry={geo.box(0.26 * q, 0.2 * q, 0.02, 0.012)} material={mats.blackGloss} position={[(H.dash + rearX + 0.4 * q) / 2 + 0.06 * q, 0.66 * q, 0]} />
+            <Bolts at={[-1, 1].flatMap((i) => [-1, 1].map((j): V3 => [(H.dash + rearX + 0.4 * q) / 2 + 0.06 * q + i * 0.11 * q, 0.66 * q + j * 0.08 * q, s * 0.012]))} radius={0.01} />
+            {[0.1, 0.22, 0.34].map((d) => (
+              <mesh key={d} geometry={geo.box(0.018, 0.34 * q, 0.03, 0.006)} material={mats.graphite} position={[H.dash + d * q, 0.68 * q, 0]} />
+            ))}
+            <mesh geometry={geo.cylZ(0.085 * q, 0.03, 28)} material={mats.graphite} position={[H.dash + 0.2 * q, 0.64 * q, 0]} />
+          </group>
+        ))}
+      </group>
+      <group userData={piece('rear-axle:housing')}>
+        {/* rear axle housing with the lift cover on top, and the two axle trumpets */}
+        <mesh
+          geometry={plate([[rearX + 0.42 * q, 0.44 * q, 0.04], [rearX + 0.42 * q, 0.9 * q, 0.05], [rearX - 0.16 * q, 1.0 * q, 0.06], [rearX - 0.3 * q, 0.9 * q, 0.05], [rearX - 0.32 * q, 0.46 * q, 0.05], [rearX - 0.1 * q, 0.38 * q, 0.05]], 0.42 * q, { bevel: 0.03 })}
+          material={mats.graphite}
+        />
+        {zs.map((s) => (
+          <group key={`ax${s}`}>
+            <group userData={piece(`brakes:${s > 0 ? 'right' : 'left'}`)}>
+              <mesh geometry={geo.cylZ(0.15 * q, 0.16 * q, 32)} material={mats.graphite} position={[rearX, R, s * 0.27 * q]} />
+          </group>
+            <mesh geometry={geo.cylZ(0.1 * q, reach - 0.2 * q, 28)} material={mats.graphite} position={[rearX, R, s * (0.2 * q + (reach - 0.2 * q) / 2)]} />
+            <mesh geometry={geo.cylZ(0.155 * q, 0.07, 32)} material={mats.graphite} position={[rearX, R, s * reach]} />
+            {/* drawbar supports */}
+            <mesh geometry={geo.box(0.16 * q, 0.22 * q, 0.03, 0.01)} material={mats.blackGloss} position={[rearX - 0.28 * q, 0.42 * q, s * 0.12 * q]} />
+          </group>
+        ))}
+      </group>
+      <group userData={piece('rear-axle:pto')}>
+        {/* PTO stub with its guard */}
+        <mesh geometry={geo.cylZ(0.07 * q, 0.035 * q, 28)} material={mats.graphite} position={[L.pto.x + 0.035 * q, L.pto.y, 0]} rotation={[0, Math.PI / 2, 0]} />
+        <mesh geometry={geo.cylZ(0.019 * q, 0.1 * q, 12)} material={mats.steel} position={[L.pto.x - 0.015 * q, L.pto.y, 0]} rotation={[0, Math.PI / 2, 0]} />
+        <mesh geometry={sheet([[-0.1 * q, -0.07 * q], ...arcPoints(0, 0, 0.1 * q, 180, 0, 14), [0.1 * q, -0.07 * q]], -0.008, 0.13 * q)} material={mats.blackGloss} position={[L.pto.x - 0.005 * q, L.pto.y, 0]} rotation={[0, Math.PI / 2, 0]} />
+      </group>
+      <group userData={piece('linkage:bracket')}>
+        <mesh geometry={plate([[L.link.topX - 0.02 * q, L.link.topY - 0.045 * q, 0.02], [L.link.topX - 0.035 * q, L.link.topY + 0.03 * q, 0.025], [L.link.topX + 0.03 * q, L.link.topY + 0.035 * q, 0.02], [rearX - 0.12 * q, 1.01 * q, 0.02], [rearX - 0.12 * q, 0.92 * q, 0.01], [rearX - 0.29 * q, 0.84 * q, 0.02]], 0.09 * q, { bevel: 0.008 })} material={mats.graphite} />
+      </group>
     </group>
   );
 }
@@ -331,6 +401,7 @@ function FrontFrame({ L, weights }: { L: Layout; weights: boolean }) {
   const y = 0.6 * q;
   /** Suitcase weight: hooked over the carrier, with a handle in its upper edge. */
   const weight: Corner[] = [[0, -0.15 * q, 0.03], [size, -0.15 * q, 0.05], [size, 0.15 * q, 0.04], [size * 0.18, 0.17 * q, 0.03], [0, 0.12 * q, 0.02], [0, 0.03 * q, 0.01], [size * 0.28, 0.03 * q, 0.01], [size * 0.28, -0.03 * q, 0.01], [0, -0.03 * q, 0.01]];
+  if (L.light) return <LightFront L={L} />;
   const grip: Corner[] = [[size * 0.36, 0.075 * q, 0.015], [size * 0.86, 0.075 * q, 0.015], [size * 0.86, 0.115 * q, 0.015], [size * 0.36, 0.115 * q, 0.015]];
   return (
     <group>
@@ -359,6 +430,87 @@ function FrontFrame({ L, weights }: { L: Layout; weights: boolean }) {
   );
 }
 
+/** DI 305 NG: a deep plate around the nose. DI 854 NG: two arms that carry a wide bumper beam. */
+function LightFront({ L }: { L: Layout }) {
+  const mats = useMats();
+  const { hood: H, rearX: X } = L;
+  const x = H.nose;
+  const rails = (
+    <>
+      {zs.map((s) => (
+        <mesh key={s} geometry={plate([[x - 0.72, 0.58, 0.03], [x - 0.26, 0.6, 0.03], [x - 0.02, 0.62, 0.02], [x - 0.02, 0.74, 0.01], [x - 0.3, 0.74, 0.04], [x - 0.36, 0.785, 0.03], [x - 0.66, 0.785, 0.04], [x - 0.72, 0.72, 0.03]], 0.035, { bevel: 0.006 })} material={mats.blackGloss} position={[0, 0, s * 0.22]} />
+      ))}
+      <mesh geometry={geo.box(0.3, 0.1, 0.4, 0.015)} material={mats.blackGloss} position={[x - 0.2, 0.665, 0]} />
+    </>
+  );
+  if (L.light!.front === 'plate') {
+    const half = H.half + 0.004;
+    return (
+      <group>
+        {rails}
+        <mesh geometry={plate(wrapped(x - 0.285, x + 0.022, half, 0.05), 0.142, { bevel: 0.006, curve: 8 })} material={mats.blackGloss} position={[0, 0.664, 0]} rotation={FLAT} />
+        {zs.map((s) => (
+          <Bolts key={s} at={([[0.155, 0.7], [0.26, 0.695], [0.155, 0.622], [0.26, 0.62]] as const).map(([d, y]): V3 => [x - d, y, s * (half + 0.004)])} radius={0.013} />
+        ))}
+        {/* pin for a tow rope under the plate */}
+        <mesh geometry={geo.cylZ(0.036, 0.05, 24)} material={mats.blackGloss} position={[x - 0.02, 0.578, 0]} rotation={[0, Math.PI / 2, 0]} />
+        <mesh geometry={geo.cylZ(0.016, 0.07, 18)} material={mats.graphite} position={[x - 0.015, 0.578, 0]} rotation={[0, Math.PI / 2, 0]} />
+      </group>
+    );
+  }
+  const beam = L.frontEnd - 0.02;
+  return (
+    <group>
+      {rails}
+      {zs.map((s) => (
+        <group key={s}>
+          <mesh
+            geometry={plate([[X + 1.9, 0.69, 0.03], [X + 2.2, 0.655, 0.06], [X + 2.36, 0.59, 0.05], [X + 2.56, 0.598, 0.05], [X + 2.68, 0.66, 0.05], [beam - 0.01, 0.73, 0.01], [beam - 0.01, 0.886, 0.005], [beam - 0.11, 0.88, 0.03], [x + 0.06, 0.785, 0.05], [x - 0.42, 0.755, 0.05], [X + 1.9, 0.79, 0.03]], 0.022, { bevel: 0.004 })}
+            material={mats.blackGloss}
+            position={[0, 0, s * 0.245]}
+          />
+          <Bolts at={([[2.26, 0.712], [2.36, 0.715], [2.26, 0.632], [2.36, 0.632]] as const).map(([d, y]): V3 => [X + d, y, s * 0.259])} radius={0.014} />
+        </group>
+      ))}
+      <mesh geometry={geo.box(0.014, 0.165, 0.78, 0.004)} material={mats.blackGloss} position={[beam + 0.012, 0.81, 0]} />
+      {/* the sheet is folded back along its upper and lower edge */}
+      {[0.732, 0.888].map((y) => (
+        <mesh key={y} geometry={geo.box(0.05, 0.01, 0.78, 0.003)} material={mats.blackGloss} position={[beam - 0.008, y, 0]} />
+      ))}
+      <mesh geometry={plate([[x + 0.02, 0.6, 0.02], [x + 0.16, 0.6, 0.05], [x + 0.16, 0.68, 0.05], [x + 0.02, 0.68, 0.02]], 0.05, { bevel: 0.01, holes: [[[x + 0.08, 0.622, 0.015], [x + 0.135, 0.622, 0.015], [x + 0.135, 0.658, 0.015], [x + 0.08, 0.658, 0.015]]] })} material={mats.blackGloss} />
+    </group>
+  );
+}
+
+/** Black sheets under the cowl, and on the DI 305 NG the battery box and a work lamp, both on the right. */
+function LightParts({ L }: { L: Layout }) {
+  const mats = useMats();
+  const { hood: H, rearX: X, rear: W, fenderY: top } = L;
+  const inner = W.z - W.widthM / 2 - 0.035;
+  return (
+    <group>
+      {zs.map((s) => (
+        <mesh key={s} geometry={plate([[H.dash + 0.06, 1.075, 0.01], [H.dash + 0.1, 0.985, 0.02], [H.dash + 0.44, 0.972, 0.02], [H.dash + 0.44, 1.075, 0.01]], 0.01, { bevel: 0.002 })} material={mats.trim} position={[0, 0, s * (H.half - 0.016)]} />
+      ))}
+      {L.model.id === 'di305' && (
+        <>
+          <group position={[X + 1.32, 0.66, 0.4]}>
+            <mesh geometry={geo.box(0.34, 0.25, 0.2, 0.012)} material={mats.blackGloss} />
+            {[-1, 1].flatMap((i) => [-1, 1].map((j) => <mesh key={`${i}${j}`} geometry={geo.box(0.085, 0.012, 0.008, 0.003)} material={mats.graphite} position={[i * 0.068, j * 0.075, 0.101]} />))}
+            <mesh geometry={geo.box(0.078, 0.052, 0.002, 0)} material={mats.reflector} position={[-0.09, 0.01, 0.1012]} />
+            <mesh geometry={geo.box(0.05, 0.046, 0.002, 0)} material={mats.pearl} position={[0.072, 0.012, 0.1012]} />
+          </group>
+          <group position={[X - 0.3, top + 0.06, inner + W.widthM * 0.62]}>
+            <mesh geometry={geo.cylY0(0.011, 0.06, 14)} material={mats.trim} position={[0, -0.075, 0]} />
+            <mesh geometry={lathe([[0.016, -0.06], [0.04, -0.045], [0.055, -0.014], [0.057, 0.02], [0.051, 0.026]], 32)} material={mats.trim} rotation={[0, -Math.PI / 2, 0]} />
+            <mesh geometry={geo.cylZ(0.049, 0.012, 32)} material={mats.lamp} position={[-0.021, 0, 0]} rotation={[0, Math.PI / 2, 0]} />
+          </group>
+        </>
+      )}
+    </group>
+  );
+}
+
 /** Upright silencer and stack on the right side of the hood. The VEER blows down under the hood. */
 function Exhaust({ L }: { L: Layout }) {
   const mats = useMats();
@@ -374,7 +526,7 @@ function Exhaust({ L }: { L: Layout }) {
   }
   const [from, to] = silencerOf(L);
   const cabin = L.model.look.station === 'cabin';
-  const r = cabin ? 0.04 : L.large && L.model.look.station === 'canopy' ? 0.082 : 0.056;
+  const r = cabin ? 0.04 : L.light ? 0.066 : L.large && L.model.look.station === 'canopy' ? 0.082 : 0.056;
   const end = S.top - 0.1;
   return (
     <group>
@@ -386,8 +538,10 @@ function Exhaust({ L }: { L: Layout }) {
           <mesh key={y} geometry={geo.cyl(r * (y === to ? 0.7 : 1.04), r * (y === to ? 1.04 : 0.7), 0.04, 32)} material={mats.trim} position={[0, y, 0]} />
         ))}
         <mesh geometry={geo.cylY0(0.033, end - to, 22)} material={mats.graphite} position={[0, to, 0]} />
-        {/* outlet, bent forwards */}
-        <mesh geometry={geo.torus(0.09, 0.033, Math.PI * 0.42)} material={mats.graphite} position={[0.09, end, 0]} rotation={[0, Math.PI, 0]} />
+        {/* outlet, bent forwards; on the light NG tractors outwards, away from the seat */}
+        <group rotation={[0, L.light ? -Math.PI / 2 : 0, 0]}>
+          <mesh geometry={geo.torus(0.09, 0.033, Math.PI * 0.42)} material={mats.graphite} position={[0.09, end, 0]} rotation={[0, Math.PI, 0]} />
+        </group>
         {cabin &&
           Array.from({ length: 9 }, (_, i) => <mesh key={i} geometry={geo.torus(0.05, 0.004)} material={mats.trim} position={[0, to + 0.04 + (i * (end - to - 0.08)) / 8, 0]} rotation={[Math.PI / 2, 0, 0]} />)}
       </group>
@@ -424,7 +578,9 @@ function mudguard(r: number, width: number, from: number, to: number, side: 1 | 
 /** Rear mudguards with lamps. */
 function Fenders({ L }: { L: Layout }) {
   const mats = useMats();
-  const { q, rearX: X, rear: W, fenderY: top } = L;
+  const { q, rear: W, fenderY: top } = L;
+  // The flat mudguards of the two light NG tractors reach a little further forward.
+  const X = L.rearX + (L.light ? 0.08 : 0);
   const inner = W.z - W.widthM / 2 - 0.035;
   const R = W.r + (L.compact ? 0.05 : 0.07);
   const round = L.model.look.fender === 'round';
@@ -478,7 +634,18 @@ function Fenders({ L }: { L: Layout }) {
               />
               {/* folded lip along the outer edge */}
               <mesh geometry={geo.box(0.98 * q, 0.035, 0.014, 0.004)} material={mats.paint} position={[X - 0.01, top - 0.016, s * (inner + W.widthM + 0.044)]} />
-              <FenderLamp at={[X + 0.47 * q, top + 0.03, s * (inner + W.widthM * 0.62)]} side={s} />
+              {L.light ? (
+                <>
+                  {/* lamp on the slope in front, grab rail over the inner half of the fender */}
+                  <FenderLamp at={[X + 0.62, top - 0.085, s * (inner + W.widthM * 0.62)]} side={s} />
+                  <Rail radius={0.014} points={([[0.08, 0.016], [0.4, 0.016], [0.515, 0.04], [0.54, 0.12], [0.49, 0.19], [0.36, 0.235], [0.05, 0.265], [-0.5, 0.275], [-0.5, 0.245], [-0.28, 0.19], [-0.2, 0.15], [-0.2, 0.05], [-0.27, 0.016], [-0.5, 0.016]] as const).map(([x, y]): V3 => [X + x, top + y - (x < -0.4 && y < 0.02 ? 0.012 : 0), s * (inner + 0.07)])} />
+                  {[0.14, 0.34, -0.34].map((x) => (
+                    <mesh key={x} geometry={geo.box(0.04, 0.03, 0.044, 0.006)} material={mats.trim} position={[X + x, top + 0.012, s * (inner + 0.07)]} />
+                  ))}
+                </>
+              ) : (
+                <FenderLamp at={[X + 0.47 * q, top + 0.03, s * (inner + W.widthM * 0.62)]} side={s} />
+              )}
             </>
           )}
           <mesh geometry={geo.box(0.022, 0.06, 0.1, 0.006)} material={mats.tailLight} position={[round ? X - R * 0.7 : X - 0.645 * q, round ? W.r + R * 0.75 : top - 0.115 * q, s * (inner + W.widthM * 0.5)]} rotation={[0, 0, round ? 0.8 : 0.9]} />
@@ -522,28 +689,34 @@ function Station({ L }: { L: Layout }) {
   const seatX = X + (L.compact ? 0.16 : 0.2) * q;
   const seatY = (L.compact ? 0.98 : 1.09) * q;
   const wheelX = H.dash + 0.03 * q;
+  /** Bracket of the mirror. */
+  const foot = L.light ? X + L.light.mirror[0] : H.dash + 0.16 * q;
   return (
-    <group>
+    <group userData={piece('body:platform')}>
       {zs.map((s) => (
         <group key={s}>
           <mesh geometry={geo.box(to - from, 0.022, inner - 0.14 * q, 0.005)} material={mats.checker} position={[(from + to) / 2, Y, s * (inner + 0.14 * q) / 2]} />
           <mesh geometry={geo.box(to - from, 0.07 * q, 0.025, 0.006)} material={mats.blackGloss} position={[(from + to) / 2, Y - 0.03 * q, s * inner]} />
           {/* pedals */}
-          <Strut from={[H.dash + 0.1 * q, Y + 0.22 * q, s * 0.2 * q]} to={[H.dash - 0.0 * q, Y + 0.12 * q, s * 0.24 * q]} radius={0.011} material={mats.trim} />
-          <mesh geometry={geo.box(0.02, 0.07 * q, 0.08 * q, 0.006)} material={mats.graphite} position={[H.dash - 0.01 * q, Y + 0.115 * q, s * 0.24 * q]} rotation={[0, 0, 0.5]} />
+          <group userData={piece('controls:pedals')}>
+            <Strut from={[H.dash + 0.1 * q, Y + 0.22 * q, s * 0.2 * q]} to={[H.dash - 0.0 * q, Y + 0.12 * q, s * 0.24 * q]} radius={0.011} material={mats.trim} />
+            <mesh geometry={geo.box(0.02, 0.07 * q, 0.08 * q, 0.006)} material={mats.graphite} position={[H.dash - 0.01 * q, Y + 0.115 * q, s * 0.24 * q]} rotation={[0, 0, 0.5]} />
+          </group>
           <Steps L={L} side={s} x={(from + to) / 2 + 0.02} z={inner} />
         </group>
       ))}
       {/* battery and tool boxes under the platform */}
       {L.large && (
-        <>
+        <group userData={piece('electrical:battery')}>
           <mesh geometry={geo.box(0.36 * q, 0.2 * q, 0.2 * q, 0.02)} material={mats.blackGloss} position={[to - 0.14 * q, Y - 0.13 * q, inner - 0.13 * q]} />
           <mesh geometry={geo.box(0.3 * q, 0.22 * q, 0.2 * q, 0.02)} material={mats.blackGloss} position={[to - 0.12 * q, Y - 0.14 * q, -(inner - 0.13 * q)]} />
-        </>
+        </group>
       )}
       {/* seat on the lift housing, with the emblem on its back */}
-      <mesh geometry={geo.box(0.26 * q, 0.12 * q, 0.28 * q, 0.02)} material={mats.graphite} position={[seatX, seatY - 0.05 * q, 0]} />
-      {cabin ? <OperatorSeat position={[seatX, seatY, 0]} height={0.2 * q} /> : <PanSeat position={[seatX, seatY, 0]} q={q} tall={L.model.look.station === 'canopy' || L.compact} />}
+      <group userData={piece('body:seat')}>
+        <mesh geometry={geo.box(0.26 * q, 0.12 * q, 0.28 * q, 0.02)} material={mats.graphite} position={[seatX, seatY - 0.05 * q, 0]} />
+        {cabin ? <OperatorSeat position={[seatX, seatY, 0]} height={0.2 * q} /> : <PanSeat position={[seatX, seatY, 0]} q={q} tall={L.model.look.station === 'canopy' || L.compact} />}
+      </group>
       {L.model.seat?.includes('SMV') && (
         <group position={[seatX - (0.175 + 0.04) * q, seatY + 0.15 * q, 0]} rotation={[0, 0, 0.2]}>
           <group position={[-0.002, 0.2 * q, 0]} rotation={[0, -Math.PI / 2, 0]}>
@@ -552,20 +725,35 @@ function Station({ L }: { L: Layout }) {
         </group>
       )}
       {/* steering wheel rising from the cowl */}
-      <SteeringColumn position={[wheelX + 0.02, H.cowlY - 0.12 * q, 0]} length={0.25 * q} tilt={0.58} radius={0.195} />
-      <Dashboard position={[H.dash + 0.02 * q, H.cowlY - 0.1 * q, 0]} width={H.half * 1.5} face="ace" />
-      {/* gear levers between the knees, lift levers beside the seat */}
-      <Levers at={[[H.dash - 0.3 * q, 0.86 * q, 0.05], [H.dash - 0.36 * q, 0.86 * q, -0.06]]} height={0.3 * q} lean={0.16} />
-      <Levers at={[[seatX + 0.06, seatY - 0.02, 0.33 * q], [seatX + 0.13, seatY - 0.02, 0.33 * q]]} height={0.24 * q} lean={-0.2} />
+      <group userData={piece('steering:wheel')}>
+        <SteeringColumn position={L.light ? [X + L.light.column[0], L.light.column[1], 0] : [wheelX + 0.02, H.cowlY - 0.12 * q, 0]} length={0.25 * q} tilt={0.58} radius={0.195} />
+      </group>
+      <group userData={piece('controls:dashboard')}>
+        <Dashboard position={[H.dash + 0.02 * q, H.cowlY - 0.1 * q, 0]} width={H.half * 1.5} face="ace" />
+        {/* gear levers between the knees, lift levers beside the seat */}
+        <Levers at={[[H.dash - 0.3 * q, 0.86 * q, 0.05], [H.dash - 0.36 * q, 0.86 * q, -0.06]]} height={0.3 * q} lean={0.16} />
+      </group>
+      <group userData={piece('lift:levers')}>
+        <Levers at={[[seatX + 0.06, seatY - 0.02, 0.33 * q], [seatX + 0.13, seatY - 0.02, 0.33 * q]]} height={0.24 * q} lean={-0.2} />
+      </group>
       {L.compact && zs.map((s) => <MirrorArm key={`m${s}`} L={L} side={s} />)}
       {L.compact && <SideSill L={L} z={inner} />}
       {!cabin && !L.compact && (
         <>
           {/* mirror on a bracket on the right side of the cowl */}
-          <mesh geometry={geo.box(0.034, 0.06, 0.014, 0.004)} material={mats.trim} position={[H.dash + 0.16 * q, 1.315 * q, H.half + 0.006]} />
-          <Bolts at={[-1, 1].map((i): V3 => [H.dash + 0.16 * q, 1.315 * q + i * 0.018, H.half + 0.013])} radius={0.006} />
-          <Rail radius={0.009} points={[[H.dash + 0.16 * q, 1.33 * q, H.half + 0.016], [H.dash + 0.15 * q, 1.37 * q, H.half + 0.05 * q], [H.dash + 0.05 * q, H.cowlY + 0.1 * q, H.half + 0.12 * q], [H.dash - 0.02 * q, H.cowlY + 0.23 * q, H.half + 0.16 * q]]} />
-          <Mirror position={[H.dash - 0.02 * q, H.cowlY + 0.32 * q, H.half + 0.17 * q]} height={0.22 * q} width={0.15 * q} yaw={0.2} />
+          <mesh geometry={geo.box(0.034, 0.06, 0.014, 0.004)} material={mats.trim} position={[foot, 1.315 * q, H.half + 0.006]} />
+          <Bolts at={[-1, 1].map((i): V3 => [foot, 1.315 * q + i * 0.018, H.half + 0.013])} radius={0.006} />
+          {L.light ? (
+            <>
+              <Rail radius={0.008} points={[[foot, 1.33, H.half + 0.016], [foot - 0.005, 1.36, H.half + 0.04], [foot - 0.06, L.light.mirror[1] - 0.02, H.half + 0.13], [foot - 0.07, L.light.mirror[1] + 0.03, H.half + 0.15]]} />
+              <Mirror position={[foot - 0.095, L.light.mirror[1], H.half + 0.16]} height={0.17} width={0.11} yaw={0.2} />
+            </>
+          ) : (
+            <>
+              <Rail radius={0.009} points={[[H.dash + 0.16 * q, 1.33 * q, H.half + 0.016], [H.dash + 0.15 * q, 1.37 * q, H.half + 0.05 * q], [H.dash + 0.05 * q, H.cowlY + 0.1 * q, H.half + 0.12 * q], [H.dash - 0.02 * q, H.cowlY + 0.23 * q, H.half + 0.16 * q]]} />
+              <Mirror position={[H.dash - 0.02 * q, H.cowlY + 0.32 * q, H.half + 0.17 * q]} height={0.22 * q} width={0.15 * q} yaw={0.2} />
+            </>
+          )}
         </>
       )}
     </group>

@@ -174,7 +174,8 @@ a:is(:hover, :focus-visible) > span > .arrow {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: clamp(18px, 3vh, 44px) clamp(8px, 1vw, 24px) clamp(50px, 11vh, 120px);
+  /* The search field stands at the height of the brands' plates (search.css). */
+  padding: calc(var(--plate) + clamp(12px, 2.4vh, 34px)) clamp(8px, 1vw, 24px) clamp(40px, 9vh, 104px);
   text-align: center;
 }
 .hero__name {
@@ -206,6 +207,17 @@ a:is(:hover, :focus-visible) > span > .arrow {
   font-size: var(--text-md);
   line-height: 1.45;
   text-wrap: balance;
+}
+/* The one service with pages of its own */
+.hero__parts {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+.hero__parts:hover {
+  text-decoration-thickness: 2.5px;
 }
 .hero__actions {
   display: flex;
@@ -885,6 +897,12 @@ a:is(:hover, :focus-visible) > span > .arrow {
   line-height: 1.5;
   text-wrap: pretty;
 }
+.services__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 24px;
+}
 .services__ask {
   display: inline-flex;
   align-items: center;
@@ -902,20 +920,6 @@ a:is(:hover, :focus-visible) > span > .arrow {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.services__more {
-  max-width: 78ch;
-  margin: 26px 0 0;
-  color: var(--ink-2);
-  font-size: var(--text-md);
-}
-/* The link stays in one piece. */
-.services__more a {
-  display: inline-block;
-  color: var(--ink);
-  font-weight: 600;
-  text-underline-offset: 3px;
-}
-
 .find {
   --button: var(--saw-gold);
   --button-ink: #0a0524;
@@ -1139,12 +1143,14 @@ a:is(:hover, :focus-visible) > span > .arrow {
   height: 36px;
 }
 
-/* The logo puts itself together once: arms swing in, hands meet, letters slide apart. */
+/* The logo puts itself together once: arms swing in, hands meet, letters slide apart.
+   `--lead` holds it back, e.g. while the loading screen lifts off the hero (HomeHero.tsx). */
 .saw__part {
   transform-box: fill-box;
 }
 .is-assembling .saw__part {
   animation: part-in 0.9s var(--ease) backwards;
+  animation-delay: var(--lead, 0s);
 }
 .is-assembling .saw__s {
   --from: translateX(-9%);
@@ -1152,32 +1158,32 @@ a:is(:hover, :focus-visible) > span > .arrow {
 .is-assembling .saw__arm-top {
   --from: rotate(-70deg) scale(0.6);
   transform-origin: 10% 10%;
-  animation-delay: 0.45s;
+  animation-delay: calc(var(--lead, 0s) + 0.45s);
 }
 .is-assembling .saw__arm-bottom {
   --from: rotate(70deg) scale(0.6);
   transform-origin: 95% 95%;
-  animation-delay: 0.6s;
+  animation-delay: calc(var(--lead, 0s) + 0.6s);
 }
 .is-assembling .saw__a {
   --from: translateY(14%);
-  animation-delay: 0.35s;
+  animation-delay: calc(var(--lead, 0s) + 0.35s);
 }
 .is-assembling .saw__hand-left {
   --from: translateX(-40%);
-  animation-delay: 0.8s;
+  animation-delay: calc(var(--lead, 0s) + 0.8s);
 }
 .is-assembling .saw__hand-right {
   --from: translateX(40%);
-  animation-delay: 0.8s;
+  animation-delay: calc(var(--lead, 0s) + 0.8s);
 }
 .is-assembling .saw__w {
   --from: translateX(9%);
-  animation-delay: 0.5s;
+  animation-delay: calc(var(--lead, 0s) + 0.5s);
 }
 .is-assembling .saw__l {
   --from: translateY(60%);
-  animation-delay: calc(1.1s + var(--i, 0) * 0.06s);
+  animation-delay: calc(var(--lead, 0s) + 1.1s + var(--i, 0) * 0.06s);
 }
 .is-assembling .saw__l:nth-last-child(5) { --i: 1; }
 .is-assembling .saw__l:nth-last-child(4) { --i: 2; }
@@ -1219,7 +1225,7 @@ a:is(:hover, :focus-visible) > span > .arrow {
   }
   .hero__plate {
     grid-area: 1 / 1 / 2 / 3;
-    padding-block: clamp(26px, 4.6vh, 64px) clamp(22px, 3.6vh, 48px);
+    padding-block: clamp(12px, 2.4vh, 40px) clamp(22px, 3.6vh, 48px);
   }
   .hero__name {
     width: min(74vw, 30vh, 560px);
@@ -1482,6 +1488,10 @@ a:is(:hover, :focus-visible) > span > .arrow {
   .topbar__text {
     display: none;
   }
+  /* Only the three main sections are left: their own padding parts them. */
+  .topbar__links {
+    gap: 0;
+  }
   .place__actions .button {
     flex: 1 1 auto;
   }
@@ -1502,7 +1512,7 @@ a:is(:hover, :focus-visible) > span > .arrow {
   }
   .hero__plate {
     grid-area: 1 / 2;
-    padding: 10px 6px 8px;
+    padding: 46px 6px 4px;
   }
   .hero__name {
     width: min(78%, 200px);
@@ -1630,6 +1640,9 @@ a:is(:hover, :focus-visible) > span > .arrow {
 
 /* The smallest of them: two buttons side by side would reach into the machines. */
 @media (max-height: 520px) and (max-width: 720px) and (orientation: landscape) {
+  .hero__name {
+    width: min(74%, 168px);
+  }
   .hero__side .hero__brand {
     gap: 8px;
     padding-inline: 9px;

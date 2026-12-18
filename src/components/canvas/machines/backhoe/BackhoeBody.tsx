@@ -6,6 +6,7 @@ import { Beacon, CabShell, Dashboard, Levers, Mirror, OperatorSeat, SteeringColu
 import { along, Bolts, GrabLoop, JointPin } from '../../parts/Details';
 import { Strut } from '../../parts/Strut';
 import { AIR_CLEANER, STACK, STACK_HEIGHT, type Layout } from './layout';
+import { piece } from '../../explorer/piece';
 
 /**
  * Everything on the backhoe that does not move: hood, loader towers, cab, rear fenders and
@@ -23,9 +24,13 @@ export function BackhoeBody({ spec, L, options }: { spec: BackhoeSpec; L: Layout
     <>
       <Chassis L={L} />
       <Hood L={L} />
-      <Cab L={L} {...options} />
+      <group userData={piece('cabin:cab')}>
+        <Cab L={L} {...options} />
+      </group>
       <RearFenders spec={spec} L={L} />
-      <RearFrame L={L} />
+      <group userData={piece('stabilizers:frame')}>
+        <RearFrame L={L} />
+      </group>
     </>
   );
 }
@@ -106,7 +111,7 @@ function Hood({ L }: { L: Layout }) {
       ))}
       <GrabLoop position={[0.62, 1.74, 0]} width={0.12} height={0.1} radius={0.01} />
       {/* air pre-cleaner */}
-      <group position={AIR_CLEANER as Vec}>
+      <group position={AIR_CLEANER as Vec} userData={piece('cooling:air-cleaner')}>
         <mesh geometry={geo.cylY0(0.062, 0.12, 24)} material={mats.trim} />
         <mesh geometry={geo.cyl(0.15, 0.12, 0.045, 36)} material={mats.trim} position={[0, 0.125, 0]} />
         <mesh geometry={geo.cyl(0.15, 0.15, 0.075, 36)} material={mats.steel} position={[0, 0.182, 0]} />
@@ -114,7 +119,7 @@ function Hood({ L }: { L: Layout }) {
         <mesh geometry={geo.cylY0(0.018, 0.035, 12)} material={mats.trim} position={[0, 0.255, 0]} />
       </group>
       {/* exhaust stack with an outward bend */}
-      <group position={STACK as Vec}>
+      <group position={STACK as Vec} userData={piece('cooling:exhaust')}>
         <mesh geometry={geo.cylY0(0.052, STACK_HEIGHT, 24)} material={mats.blackGloss} />
         <mesh geometry={geo.torus(0.09, 0.052, Math.PI * 0.5)} material={mats.blackGloss} position={[0, STACK_HEIGHT, -0.09]} rotation={[0, -Math.PI / 2, 0]} />
         <mesh geometry={geo.cylZ(0.052, 0.06, 24)} material={mats.blackGloss} position={[0, STACK_HEIGHT + 0.09, -0.12]} />
@@ -122,7 +127,7 @@ function Hood({ L }: { L: Layout }) {
       </group>
       {/* loader towers with the three pins of the linkage */}
       {zs.map((s) => (
-        <group key={`tw${s}`} position={[0, 0, s * 0.515]}>
+        <group key={`tw${s}`} position={[0, 0, s * 0.515]} userData={piece('loader:towers')}>
           <mesh geometry={plate([[-0.06, 0.82], [0.46, 0.82, 0.04], [0.34, 1.16, 0.08], [0.31, 1.62, 0.1], [0.24, 1.88, 0.08], [0.02, 1.92, 0.08], [-0.06, 1.7, 0.06]], 0.07, { bevel: 0.012 })} material={mats.paint} />
           {L.towerPins.map(([x, y], i) => (
             <JointPin key={i} position={[x, y, s * 0.1]} width={0.24} radius={i === 0 ? 0.05 : 0.038} />
@@ -252,7 +257,7 @@ function RearFenders({ spec, L }: { spec: BackhoeSpec; L: Layout }) {
           <mesh geometry={plate([...at(0.985, 34, 160, 26), ...at(0.83, 156, 40, 22)], 0.05, { bevel: 0.02 })} material={mats.paint} position={[0, 0, s * z]} />
           <mesh geometry={sheet(at(0.955, 156, 38, 18), 0.012, 0.42)} material={mats.trim} position={[0, 0, s * (z - 0.23)]} />
           {/* axle hub with the planetary reduction */}
-          <mesh geometry={geo.cylZ(0.2, 0.16, 28)} material={mats.graphite} position={[L.rearX, L.Rr, s * (spec.dimensions.trackRearM / 2 - L.rearTyre.widthM / 2 - 0.07)]} />
+          <mesh userData={piece('axles:rear-hubs')} geometry={geo.cylZ(0.2, 0.16, 28)} material={mats.graphite} position={[L.rearX, L.Rr, s * (spec.dimensions.trackRearM / 2 - L.rearTyre.widthM / 2 - 0.07)]} />
           {/* tail lamps */}
           <group position={[L.rearX - 0.94, 1.12, s * 0.86]}>
             <mesh geometry={geo.box(0.05, 0.1, 0.16, 0.012)} material={mats.trim} />
@@ -261,8 +266,10 @@ function RearFenders({ spec, L }: { spec: BackhoeSpec; L: Layout }) {
           </group>
         </group>
       ))}
-      <mesh geometry={geo.box(0.28, 0.26, spec.dimensions.trackRearM + 0.02, 0.05)} material={mats.graphite} position={[L.rearX, L.Rr, 0]} />
-      <mesh geometry={geo.sphere(0.22, 24)} material={mats.graphite} position={[L.rearX, L.Rr, 0]} />
+      <group userData={piece('axles:rear')}>
+        <mesh geometry={geo.box(0.28, 0.26, spec.dimensions.trackRearM + 0.02, 0.05)} material={mats.graphite} position={[L.rearX, L.Rr, 0]} />
+        <mesh geometry={geo.sphere(0.22, 24)} material={mats.graphite} position={[L.rearX, L.Rr, 0]} />
+      </group>
       <group position={[L.rearX + 0.02, 1.585, z + 0.027]}>
         <CanvasDecal id="panel-4x4" width={0.3} height={0.105} px={256} draw={drawPanel('4x4')} />
       </group>

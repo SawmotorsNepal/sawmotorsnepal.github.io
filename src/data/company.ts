@@ -44,8 +44,6 @@ export const COMPANY = {
     { label: 'Online support', value: '24x7' },
   ],
   facebook: 'https://www.facebook.com/share/1F2rZKtmEv/?mibextid=wwXIfr',
-  /** On the earlier page, but without a leaflet here: named, not specified. */
-  onRequest: ['FE 150', 'FE 210', 'FE 250', 'FE 300', 'FEX 360', 'FETC 800 F'],
   parentLine: 'FORMA is a subsidiary of ACE, Action Construction Equipment Ltd.',
   ownership: 'ACE and FORMA names belong to their owners.',
 } as const;
