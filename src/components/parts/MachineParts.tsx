@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { COMPANY, whatsApp } from '../../data/company';
 import { MACHINES, type ModelId, type ProductId } from '../../data/machines';
 import { areasOf, type Area } from '../../data/parts/areas';
@@ -307,9 +307,9 @@ const askFor = (row: PartRow, price: ReturnType<Prices['of']>, machine: string, 
   whatsApp(`Hello ${COMPANY.name},\nI need this part for my ${machine}:\n${price?.name || row.name}\nPart number: ${price?.newNumber || row.number}\n(${area?.name ?? ''} › ${assembly.name}, no. ${row.no})`);
 
 /**
- * The chosen part, pinned to its drawing: its number in the drawing, its name and, large, its
- * part number to copy or ask for. It shows wherever the part was chosen, in the drawing or in the
- * list, so on a phone the number is in view without scrolling to the list.
+ * The chosen part, in a bar above its drawing, so it covers none of it: its number in the
+ * drawing, its name and, large, its part number to copy or ask for. It shows wherever the part was
+ * chosen, in the drawing or in the list, so on a phone the number is in view without scrolling.
  */
 function PartTag({ row, assembly, model, machine, area, price, onClose }: { row: PartRow; assembly: Assembly; model: CatalogueModel; machine: string; area?: Area; price: ReturnType<Prices['of']>; onClose: () => void }) {
   const add = useParts((s) => s.add);
@@ -327,41 +327,47 @@ function PartTag({ row, assembly, model, machine, area, price, onClose }: { row:
     );
   return (
     <div className="parttag" role="status" aria-live="polite">
-      <div className="parttag__head">
-        <span className="parttag__no">{row.no}</span>
+      <span className="parttag__no">{row.no}</span>
+      <p className="parttag__what">
         <span className="parttag__name">{price?.name || row.name}</span>
-        <button type="button" className="parttag__close" onClick={onClose} aria-label="Close the part">
-          ✕
-        </button>
-      </div>
-      <div className="parttag__number">
-        <span className="parttag__label">Part number</span>
-        <strong>{number}</strong>
+        <span className="parttag__facts">
+          <span>Qty {qtyOn(row, model)}</span>
+          <span>{price?.price != null ? rupees(price.price) : 'Ask for the price'}</span>
+          {price?.stock && <span>{price.stock === 'yes' ? 'In stock' : 'We order it'}</span>}
+        </span>
+        {doubtful(row.number) && <span className="parttag__note">Printed so in the catalogue: please ask us.</span>}
+      </p>
+      <button type="button" className="parttag__close" onClick={onClose} aria-label="Close the part">
+        ✕
+      </button>
+      <div className="parttag__line">
+        <span className="parttag__number">
+          <span className="parttag__label">Part number</span>
+          <strong>{number}</strong>
+        </span>
         <button type="button" className="parttag__copy" onClick={copy}>
           {copied ? 'Copied' : 'Copy'}
         </button>
-      </div>
-      {doubtful(row.number) && <p className="parttag__note">Printed so in the catalogue: please ask us.</p>}
-      <p className="parttag__facts">
-        <span>Qty {qtyOn(row, model)}</span>
-        <span>{price?.price != null ? rupees(price.price) : 'Ask for the price'}</span>
-        {price?.stock && <span>{price.stock === 'yes' ? 'In stock' : 'We order it'}</span>}
-      </p>
-      <div className="parttag__actions">
-        <button
-          type="button"
-          className="parttag__add"
-          onClick={() => {
-            add(listItem(row, price, machine, area, assembly));
-            setAdded(true);
-          }}
-        >
-          {added ? 'In your list' : 'Add to my list'}
-        </button>
-        <a className="parttag__ask" href={askFor(row, price, machine, area, assembly)} target="_blank" rel="noopener noreferrer">
-          <WhatsAppIcon />
-          Ask for it
-        </a>
+        <span className="parttag__actions">
+          <button
+            type="button"
+            className="parttag__add"
+            title={added ? 'In your list' : 'Add to my list'}
+            onClick={() => {
+              add(listItem(row, price, machine, area, assembly));
+              setAdded(true);
+            }}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d={added ? 'M4 12.5l5 5L20 6.5' : 'M3 6h12M3 12h12M3 18h7M18 14v8M14 18h8'} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="parttag__text">{added ? 'In your list' : 'Add to my list'}</span>
+          </button>
+          <a className="parttag__ask" href={askFor(row, price, machine, area, assembly)} target="_blank" rel="noopener noreferrer" title="Ask for it on WhatsApp">
+            <WhatsAppIcon />
+            <span className="parttag__text">Ask for it</span>
+          </a>
+        </span>
       </div>
     </div>
   );
@@ -476,8 +482,11 @@ function PartCard({ row, assembly, model, name, area, price, onAdd }: { row: Par
   );
 }
 
-/** Every part of the tractor, by area, closed: for searching the page and for search engines. */
-function AllParts({ assemblies, model, short, areas }: { assemblies: readonly Assembly[]; model: CatalogueModel; short: string; areas: readonly Area[] }) {
+/**
+ * Every part of the tractor, by area, closed: for searching the page and for search engines.
+ * Thousands of rows: drawn again only when the tractor or its drive changes, not for each part chosen.
+ */
+const AllParts = memo(function AllParts({ assemblies, model, short, areas }: { assemblies: readonly Assembly[]; model: CatalogueModel; short: string; areas: readonly Area[] }) {
   return (
     <section className="parts__all band on-powder" aria-labelledby="all-parts">
       <div className="band__inner">
@@ -517,4 +526,4 @@ function AllParts({ assemblies, model, short, areas }: { assemblies: readonly As
       </div>
     </section>
   );
-}
+});

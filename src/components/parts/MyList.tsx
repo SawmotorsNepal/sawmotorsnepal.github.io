@@ -5,7 +5,9 @@ import { useParts } from './partsState';
 
 /** The parts a visitor collected, kept in the browser, sent as one WhatsApp message. */
 export default function MyList() {
-  const { list, setQty, clear } = useParts();
+  const list = useParts((s) => s.list);
+  const setQty = useParts((s) => s.setQty);
+  const clear = useParts((s) => s.clear);
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {

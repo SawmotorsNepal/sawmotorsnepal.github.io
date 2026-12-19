@@ -21,7 +21,11 @@ const shortOf = (name: string) => name.split(/,| and /)[0];
  * drawing lies over it; it stays loaded but draws nothing.
  */
 export default function ExplorerStage({ kind, areas, covered }: { kind: MachineKind; areas: readonly Area[]; covered: boolean }) {
-  const { area, apart, go, setApart } = useParts();
+  // Only what the stage uses: a part chosen in a drawing does not redraw it.
+  const area = useParts((s) => s.area);
+  const apart = useParts((s) => s.apart);
+  const go = useParts((s) => s.go);
+  const setApart = useParts((s) => s.setApart);
   // Read when the machine is merged, a few frames after the stage starts.
   explorer.alias = ALIAS[kind];
   explorer.fallback = BODY[kind];
