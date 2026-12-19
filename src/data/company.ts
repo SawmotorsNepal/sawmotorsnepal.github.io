@@ -44,7 +44,7 @@ export const COMPANY = {
     { label: 'Online support', value: '24x7' },
   ],
   facebook: 'https://www.facebook.com/share/1F2rZKtmEv/?mibextid=wwXIfr',
-  parentLine: 'FORMA is a subsidiary of ACE, Action Construction Equipment Ltd.',
+  parentLine: 'FORMA is a premium brand of ACE, Action Construction Equipment Ltd.',
   ownership: 'ACE and FORMA names belong to their owners.',
 } as const;
 
